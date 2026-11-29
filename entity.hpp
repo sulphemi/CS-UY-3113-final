@@ -35,7 +35,9 @@ struct Renderable {
   Vector2 mOrigin;
   Renderable(const Texture2D* texture, Vector2 origin = {.x = 0, .y = 0});
   virtual ~Renderable() = default;
-  virtual void render(Vector2 renderLocation, Vector2 scale) const = 0;
+  virtual void render(
+      Vector2 renderLocation, Vector2 scale, bool mirror = false
+  ) const = 0;
   virtual void tick(double deltaTime);
 };
 

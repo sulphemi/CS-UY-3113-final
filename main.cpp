@@ -94,8 +94,9 @@ Scene* gCurrentScene = nullptr;
 
 Texture2D gTilesetTexture;
 std::unique_ptr<TileSet> gTileSet;
-Texture2D gCatTexture;
-std::unique_ptr<CatAtlas> gCatAtlas;
+Texture2D gPlayerIdleTexture;
+Texture2D gPlayerRunTexture;
+std::unique_ptr<PlayerAtlas> gCatAtlas;
 Texture2D gMenuTexture;
 Texture2D gSelectPlayTexture;
 Texture2D gSelectExitTexture;
@@ -103,7 +104,6 @@ Texture2D gFolderTexture;
 Texture2D gFileTexture;
 Texture2D gHealthBarTexture;
 Texture2D gNumbersTexture;
-Texture2D gParticleTexture;
 Music gBGM;
 
 void startGame() {
@@ -136,23 +136,7 @@ void reset() {
   gMainMenu = std::make_unique<MainMenu>();
   gMainMenu->initialise();
   gLevel1->initialise();
-  std::vector<std::unique_ptr<Enemy>> level2Enemies;
-  level2Enemies.push_back(
-      std::make_unique<WandererEnemy>(Vector2{.x = 11.0f, .y = 6.0f})
-  );
-  gLevel2->setEnemies(std::move(level2Enemies));
   gLevel2->initialise();
-  std::vector<std::unique_ptr<Enemy>> level3Enemies;
-  level3Enemies.push_back(
-      std::make_unique<FlyingEnemy>(Vector2{.x = 7.0f, .y = 3.0f})
-  );
-  level3Enemies.push_back(
-      std::make_unique<FlyingEnemy>(Vector2{.x = 18.0f, .y = 3.0f})
-  );
-  level3Enemies.push_back(
-      std::make_unique<FlyingEnemy>(Vector2{.x = 37.0f, .y = 5.0f})
-  );
-  gLevel3->setEnemies(std::move(level3Enemies));
   gLevel3->initialise();
   gLevel4->mProjectileSpawnInterval = 3.0f;
   gLevel4->initialise();
@@ -185,8 +169,11 @@ void init() {
 
   gTilesetTexture = LoadTexture("assets/sprites/tileset.png");
   gTileSet = std::make_unique<TileSet>(&gTilesetTexture, 14, 3);
-  gCatTexture = LoadTexture("assets/sprites/cat.png");
-  gCatAtlas = std::make_unique<CatAtlas>(&gCatTexture, 12.0);
+  gPlayerIdleTexture = LoadTexture("assets/sprites/player-idle.png");
+  gPlayerRunTexture = LoadTexture("assets/sprites/player-run.png");
+  gCatAtlas = std::make_unique<PlayerAtlas>(
+      &gPlayerIdleTexture, &gPlayerRunTexture, 12.0
+  );
   gMenuTexture = LoadTexture("assets/sprites/main-menu.png");
   gSelectPlayTexture = LoadTexture("assets/sprites/select-play.png");
   gSelectExitTexture = LoadTexture("assets/sprites/select-exit.png");
@@ -196,7 +183,6 @@ void init() {
   gWinTexture = LoadTexture("assets/sprites/win.png");
   gLoseTexture = LoadTexture("assets/sprites/lose.png");
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
-  gParticleTexture = LoadTexture("assets/sprites/particle.png");
 
   gLevel1->initialise();
   gLevel2->initialise();
@@ -314,7 +300,6 @@ void shutdown() {
   gWinMenu.reset();
   gLoseMenu.reset();
   gLevel1.reset();
-  UnloadTexture(gParticleTexture);
   UnloadTexture(gNumbersTexture);
   UnloadTexture(gLoseTexture);
   UnloadTexture(gWinTexture);
@@ -325,7 +310,8 @@ void shutdown() {
   UnloadTexture(gSelectPlayTexture);
   UnloadTexture(gMenuTexture);
   gCatAtlas.reset();
-  UnloadTexture(gCatTexture);
+  UnloadTexture(gPlayerRunTexture);
+  UnloadTexture(gPlayerIdleTexture);
   gTileSet.reset();
   UnloadTexture(gTilesetTexture);
   UnloadSound(gShutdownSound);

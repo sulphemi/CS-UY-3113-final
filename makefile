@@ -11,6 +11,7 @@ UNAME_S := $(shell uname -s)
 # Default values
 CXX = g++
 CXXFLAGS = -std=c++23
+DEBUG_FLAGS = -DDEBUG -g -O1 -fno-omit-frame-pointer
 
 # Raylib configuration using pkg-config
 RAYLIB_CFLAGS = $(shell pkg-config --cflags raylib)
@@ -19,9 +20,10 @@ RAYLIB_LIBS = $(shell pkg-config --libs raylib)
 ifeq ($(UNAME_S), Darwin)
     # macOS configuration
     CXXFLAGS += -arch arm64 $(RAYLIB_CFLAGS)
+    DEBUG_FLAGS += -fsanitize=address,undefined
     LIBS = $(RAYLIB_LIBS) -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo
     EXEC = ./$(TARGET)
-    EXEC_DEBUG = ./$(TARGET_DEBUG)
+    EXEC_DEBUG = ASAN_OPTIONS=symbolize=1:detect_leaks=0 ./$(TARGET_DEBUG)
 else ifneq (,$(findstring MINGW,$(UNAME_S)))
     # Windows configuration (assumes raylib in C:/raylib)
     CXXFLAGS += -IC:/raylib/include
@@ -33,9 +35,10 @@ else ifneq (,$(findstring MINGW,$(UNAME_S)))
 else
     # Linux/WSL fallback
     CXXFLAGS +=
+    DEBUG_FLAGS += -fsanitize=address,undefined
     LIBS = -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
     EXEC = ./$(TARGET)
-    EXEC_DEBUG = ./$(TARGET_DEBUG)
+    EXEC_DEBUG = ASAN_OPTIONS=symbolize=1:detect_leaks=0 ./$(TARGET_DEBUG)
 endif
 
 .PHONY: all clean run debug
@@ -46,14 +49,14 @@ all: $(TARGET)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 %_debug.o: %.cpp
-	$(CXX) $(CXXFLAGS) -DDEBUG -g -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -c $< -o $@
 
 # Build rule
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $(TARGET) $(OBJS) $(LIBS)
 
 $(TARGET_DEBUG): $(OBJS_DEBUG)
-	$(CXX) $(CXXFLAGS) -DDEBUG -g -o $(TARGET_DEBUG) $(OBJS_DEBUG) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -o $(TARGET_DEBUG) $(OBJS_DEBUG) $(LIBS)
 
 # Clean rule
 clean:

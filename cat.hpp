@@ -413,6 +413,7 @@ struct Player : public PhysicsEntity {
   float mAttackDuration = 8.0f / 12.0f;
   float mAttackCooldown = 0.0f;
   float mAttackCooldownDuration = 0.6f;
+  bool mAttackHitboxSpawned = false;
   float mRollTimer = 0.0f;
   float mRollDuration = 7.0f / 12.0f;
   float mRollCooldown = 0.0f;
@@ -440,6 +441,8 @@ struct Player : public PhysicsEntity {
       mRollCooldown = mRollCooldownDuration;
       mInvunerable = true;
       mAttackTimer = 0.0f;
+      mAttackHitboxSpawned = false;
+      mAttacks.clear();
     }
 
     if (mRollTimer > 0.0f) {
@@ -472,6 +475,11 @@ struct Player : public PhysicsEntity {
     if (IsKeyPressed(KEY_X) && mAttackCooldown <= 0.0f) {
       mAttackTimer = mAttackDuration;
       mAttackCooldown = mAttackCooldownDuration;
+      mAttackHitboxSpawned = false;
+      if (mPlayerAtlas && mPlayerAtlas->mSprites[PlayerState::ATTACK]) {
+        mPlayerAtlas->mSprites[PlayerState::ATTACK]->mCurrentFrame = 0;
+        mPlayerAtlas->mSprites[PlayerState::ATTACK]->mElapsedTime = 0.0;
+      }
     }
 
     // TODO: temporary, remove later
@@ -484,6 +492,24 @@ struct Player : public PhysicsEntity {
     if (mAttackTimer > 0.0f) {
       mAttackTimer -= deltaTime;
       if (mAttackTimer < 0.0f) mAttackTimer = 0.0f;
+      if (mPlayerAtlas && mPlayerAtlas->mSprites[PlayerState::ATTACK]) {
+        const int frame =
+            mPlayerAtlas->mSprites[PlayerState::ATTACK]->mCurrentFrame;
+        if (!mAttackHitboxSpawned && frame >= 3) {
+          mAttackHitboxSpawned = true;
+          mAttacks.clear();
+          mAttacks.push_back(
+              std::make_unique<RectangleHitbox>(
+                  Vector2{.x = 36.0f, .y = 20.0f},
+                  Vector2{.x = mFacingRight ? 20.0f : -6.0f, .y = 6.0f},
+                  HitboxType::PLAYER_ATTACK
+              )
+          );
+        }
+        if (frame > 6 || mAttackTimer <= 0.0f) {
+          mAttacks.clear();
+        }
+      }
     }
     if (mAttackCooldown > 0.0f) {
       mAttackCooldown -= deltaTime;
@@ -770,6 +796,9 @@ struct GameLevel : Scene {
 #ifdef DEBUG
     if (mPlayer.mHitbox) {
       mPlayer.mHitbox->render(mPlayer.mPosition);
+    }
+    for (const std::unique_ptr<Hitbox>& attack : mPlayer.mAttacks) {
+      attack->render(mPlayer.mPosition);
     }
     for (const Platform& platform : mPlatforms) {
       platform.mHitbox.render(platform.mPosition);

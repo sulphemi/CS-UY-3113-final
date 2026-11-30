@@ -329,9 +329,11 @@ struct Platform {
       mHitbox(dim) {}
 };
 
+extern Sound gHitSound;
 extern Sound gAirSwingSound;
 extern Sound gHurtSound;
 extern Sound gSwordSwingSound;
+extern Sound gSwordClashSound;
 
 struct PhysicsEntity : public Entity {
   static constexpr float KNOCKBACK_DECAY = 600.0f;
@@ -350,6 +352,11 @@ struct PhysicsEntity : public Entity {
     mHp -= amount;
     if (mHp < 0) mHp = 0;
     return mHp <= 0;
+  }
+
+  virtual void onHit(float knockbackDir) {
+    PlaySound(gHitSound);
+    applyKnockback(knockbackDir * 120.0f);
   }
 
   const RectangleHitbox* getHitbox() const {
@@ -659,6 +666,7 @@ enum BossState : unsigned char {
   BOSS_ATTACK1,
   BOSS_ATTACK2,
   BOSS_ATTACK3,
+  BOSS_BLOCK,
   BOSS_COUNT
 };
 
@@ -670,6 +678,7 @@ struct BossAtlas : public Renderable {
   static constexpr int ATTACK1_FRAMES = 7;
   static constexpr int ATTACK2_FRAMES = 7;
   static constexpr int ATTACK3_FRAMES = 6;
+  static constexpr int BLOCK_FRAMES = 6;
 
   std::array<std::unique_ptr<AnimatedSprite>, BossState::BOSS_COUNT> mSprites;
   BossState mCurrentState = BossState::BOSS_IDLE;
@@ -683,6 +692,7 @@ struct BossAtlas : public Renderable {
       const Texture2D* attack1Texture,
       const Texture2D* attack2Texture,
       const Texture2D* attack3Texture,
+      const Texture2D* blockTexture,
       double fps = 12.0
   ) :
       Renderable(idleTexture) {
@@ -718,6 +728,9 @@ struct BossAtlas : public Renderable {
         fps,
         false,
         Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_BLOCK] = std::make_unique<AnimatedSprite>(
+        blockTexture, BLOCK_FRAMES, fps, false, Vector2{.x = 0.0f, .y = 32.0f}
     );
   }
 
@@ -994,6 +1007,102 @@ struct Boss1 : public PhysicsEntity {
   }
 };
 
+struct Boss2 : public PhysicsEntity {
+  static constexpr float BLOCK_DURATION = 6.0f / 12.0f;
+
+  enum BossBehaviorState : unsigned char {
+    BEHAVIOR_IDLE,
+    BEHAVIOR_BLOCK,
+  };
+
+  BossAtlas* mBossAtlas = nullptr;
+  bool mFacingRight = false;
+  BossBehaviorState mBehaviorState = BEHAVIOR_IDLE;
+  float mStateTimer = 0.0f;
+
+  Boss2(Vector2 position = {.x = 0.0f, .y = 74.0f}) :
+      PhysicsEntity(
+          position,
+          nullptr,
+          std::make_unique<RectangleHitbox>(
+              Vector2{.x = 16.0f, .y = 32.0f},
+              Vector2{.x = -2.0f, .y = 8.0f},
+              HitboxType::ENEMY
+          )
+      ),
+      mBossAtlas(gBossAtlas.get()) {
+    mMaxHp = BOSS2_MAX_HP;
+    mHp = mMaxHp;
+    enterIdle();
+  }
+
+  void enterIdle() {
+    mBehaviorState = BEHAVIOR_IDLE;
+    mStateTimer = 0.0f;
+    mVelocity.x = 0.0f;
+    if (mBossAtlas) {
+      mBossAtlas->setState(BOSS_IDLE, mFacingRight);
+    }
+  }
+
+  void onHit(float /*knockbackDir*/) override {
+    PlaySound(gSwordClashSound);
+    mBehaviorState = BEHAVIOR_BLOCK;
+    mStateTimer = BLOCK_DURATION;
+    if (mBossAtlas) {
+      mBossAtlas->setState(BOSS_BLOCK, mFacingRight);
+      if (mBossAtlas->mSprites[BOSS_BLOCK]) {
+        mBossAtlas->mSprites[BOSS_BLOCK]->mCurrentFrame = 0;
+        mBossAtlas->mSprites[BOSS_BLOCK]->mElapsedTime = 0.0;
+      }
+    }
+  }
+
+  void updateBehavior(float deltaTime, Vector2 playerPos) override {
+    mFacingRight = (playerPos.x - mPosition.x) >= 0.0f;
+    mVelocity.x = 0.0f;
+
+    switch (mBehaviorState) {
+      case BEHAVIOR_IDLE: {
+        if (mBossAtlas) {
+          mBossAtlas->setState(BOSS_IDLE, mFacingRight);
+        }
+        break;
+      }
+      case BEHAVIOR_BLOCK: {
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          enterIdle();
+        }
+        break;
+      }
+    }
+  }
+
+  void tick(double deltaTime) override {
+    if (mBossAtlas) {
+      mBossAtlas->tick(deltaTime);
+    }
+  }
+
+  void render(double /*deltaTime*/) override {
+    if (mBossAtlas) {
+      mBossAtlas->render(
+          {.x = mPosition.x - 48.0f, .y = mPosition.y - 24.0f},
+          {.x = 1.0f, .y = 1.0f}
+      );
+    }
+#ifdef DEBUG
+    if (mHitbox) {
+      mHitbox->render(mPosition);
+    }
+    for (const Attack& attack : mAttacks) {
+      attack.render(mPosition);
+    }
+#endif
+  }
+};
+
 extern Scene* gCurrentScene;
 extern Texture2D gFolderTexture;
 extern Texture2D gFileTexture;
@@ -1002,11 +1111,14 @@ extern GameState gGameState;
 extern Sound gErrorSound;
 extern Sound gFolderSound;
 extern Sound gHitSound;
+extern Sound gHitSound;
 extern Sound gAirSwingSound;
 extern Sound gHurtSound;
 extern Sound gSwordSwingSound;
+extern Sound gSwordClashSound;
 void triggerDead();
 void triggerFall();
+void triggerWin();
 void retryLastRoom();
 
 struct Goal : public Entity {
@@ -1453,7 +1565,7 @@ struct GameLevel : Scene {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
-  void defeatEnemy(size_t index) {
+  virtual void defeatEnemy(size_t index) {
     if (index >= mEnemies.size()) return;
     const Vector2 interactablePos = mEnemies[index]->mPosition;
     mInteractables.push_back(
@@ -1602,15 +1714,15 @@ struct GameLevel : Scene {
                 mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
             )) {
           attack.markHit(enemy);
-          PlaySound(gHitSound);
           const float dir =
               (enemy->mPosition.x >= mPlayer.mPosition.x) ? 1.0f : -1.0f;
-          enemy->applyKnockback(dir * 120.0f);
+          enemy->onHit(dir);
 #ifdef DEBUG
           std::println("hit {}", static_cast<const void*>(enemy));
 #endif
           if (enemy->takeDamage(1)) {
             defeatEnemy(i);
+            if (gCurrentScene != this) return;
             continue;
           }
         }
@@ -2211,6 +2323,12 @@ struct Room3Level : public GameLevel {
   void initialise() override {
     GameLevel::initialise();
     mPlasmaTime = 0.0f;
+  }
+
+  void defeatEnemy(size_t index) override {
+    if (index >= mEnemies.size()) return;
+    mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
+    triggerWin();
   }
 
   void update(float deltaTime) override {

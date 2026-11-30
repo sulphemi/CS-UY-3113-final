@@ -33,6 +33,7 @@ Sound gHitSound;
 Sound gAirSwingSound;
 Sound gHurtSound;
 Sound gSwordSwingSound;
+Sound gSwordClashSound;
 std::array<Sound, 6> gSlashSounds;
 size_t gSlashSoundIndex = 0;
 
@@ -92,10 +93,15 @@ std::unique_ptr<GameLevel> gRoom3 = std::make_unique<Room3Level>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
     },
-    Vector2{.x = 0.0f, .y = 79.0f},
+    Vector2{.x = -40.0f, .y = 79.0f},
     400.0f,
     &gRoom3BgTexture,
-    [](GameLevel& /*level*/) { switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME); }
+    [](GameLevel& level) {
+      switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME);
+      level.mEnemies.push_back(
+          std::make_unique<Boss2>(Vector2{.x = 0.0f, .y = 74.0f})
+      );
+    }
 );
 
 std::unique_ptr<GameLevel> gRoom2 = std::make_unique<Room2Level>(
@@ -145,6 +151,7 @@ Texture2D gBossDashTexture;
 Texture2D gBossAttack1Texture;
 Texture2D gBossAttack2Texture;
 Texture2D gBossAttack3Texture;
+Texture2D gBossBlockTexture;
 Texture2D gBossKneelTexture;
 std::unique_ptr<BossAtlas> gBossAtlas;
 Texture2D gMenuTexture;
@@ -188,6 +195,11 @@ void triggerDead() {
 void triggerFall() {
   gLastRoom = gCurrentScene;
   gCurrentScene = gFallMenu.get();
+  gCurrentScene->initialise();
+}
+
+void triggerWin() {
+  gCurrentScene = gWinMenu.get();
   gCurrentScene->initialise();
 }
 
@@ -258,6 +270,7 @@ void init() {
   gAirSwingSound = LoadSound("assets/sounds/air-swing.ogg");
   gHurtSound = LoadSound("assets/sounds/hurt.mp3");
   gSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
+  gSwordClashSound = LoadSound("assets/sounds/sword-clash.mp3");
   for (Sound& slashSound : gSlashSounds) {
     slashSound = LoadSound("assets/sounds/slash.ogg");
     SetSoundVolume(slashSound, 0.15f);
@@ -294,6 +307,7 @@ void init() {
   gBossAttack1Texture = LoadTexture("assets/sprites/samurai/attack1.png");
   gBossAttack2Texture = LoadTexture("assets/sprites/samurai/attack2.png");
   gBossAttack3Texture = LoadTexture("assets/sprites/samurai/attack3.png");
+  gBossBlockTexture = LoadTexture("assets/sprites/samurai/block.png");
   gBossKneelTexture = LoadTexture("assets/sprites/samurai/kneel.png");
   gBossAtlas = std::make_unique<BossAtlas>(
       &gBossIdleTexture,
@@ -303,6 +317,7 @@ void init() {
       &gBossAttack1Texture,
       &gBossAttack2Texture,
       &gBossAttack3Texture,
+      &gBossBlockTexture,
       12.0
   );
   gMenuTexture = LoadTexture("assets/sprites/main-menu.png");
@@ -457,6 +472,7 @@ void shutdown() {
   UnloadTexture(gMenuTexture);
   gBossAtlas.reset();
   UnloadTexture(gBossKneelTexture);
+  UnloadTexture(gBossBlockTexture);
   UnloadTexture(gBossAttack3Texture);
   UnloadTexture(gBossAttack2Texture);
   UnloadTexture(gBossAttack1Texture);
@@ -477,6 +493,7 @@ void shutdown() {
   for (Sound& gSlashSound : gSlashSounds) {
     UnloadSound(gSlashSound);
   }
+  UnloadSound(gSwordClashSound);
   UnloadSound(gSwordSwingSound);
   UnloadSound(gHurtSound);
   UnloadSound(gAirSwingSound);

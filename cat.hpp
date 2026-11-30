@@ -363,6 +363,11 @@ struct Player : public Entity {
 
   void processInput() {
     if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f) {
+      if (IsKeyDown(KEY_LEFT) && !IsKeyDown(KEY_RIGHT)) {
+        mFacingRight = false;
+      } else if (IsKeyDown(KEY_RIGHT) && !IsKeyDown(KEY_LEFT)) {
+        mFacingRight = true;
+      }
       mRollTimer = mRollDuration;
       mRollCooldown = mRollCooldownDuration;
       mInvunerable = true;

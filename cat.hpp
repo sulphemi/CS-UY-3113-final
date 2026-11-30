@@ -856,6 +856,7 @@ extern GameState gGameState;
 extern Sound gErrorSound;
 extern Sound gFolderSound;
 extern Sound gPaperSound;
+extern Sound gHitSound;
 void triggerLose();
 
 struct Goal : public Entity {
@@ -945,6 +946,7 @@ struct GameLevel : Scene {
                 mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
             )) {
           attack.markHit(enemy.get());
+          PlaySound(gHitSound);
           const float dir =
               (enemy->mPosition.x >= mPlayer.mPosition.x) ? 1.0f : -1.0f;
           enemy->applyKnockback(dir * 120.0f);

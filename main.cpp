@@ -11,7 +11,7 @@ const char* const TITLE = "cat";
 constexpr int ORIGINAL_WIDTH = 640, ORIGINAL_HEIGHT = 360;
 
 // scale factor
-constexpr int SCREEN_SCALE = 2;
+constexpr int SCREEN_SCALE = 3;
 constexpr Vector2 SCREEN_SCALE_VEC = {.x = SCREEN_SCALE, .y = SCREEN_SCALE};
 
 // target screen params

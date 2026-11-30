@@ -399,7 +399,7 @@ inline bool resolveTileCollisionX(
 }
 
 struct Player : public Entity {
-  PlayerAtlas* mCatAtlas = nullptr;
+  PlayerAtlas* mPlayerAtlas = nullptr;
   Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
   bool mIsGrounded = false;
   bool mFacingRight = true;
@@ -413,8 +413,8 @@ struct Player : public Entity {
           {.x = 0.0f, .y = 0.0f},
           nullptr,
           std::make_unique<RectangleHitbox>(
-              Vector2{.x = 15.0f, .y = 14.0f},
-              Vector2{.x = 0.0f, .y = -2.0f},
+              Vector2{.x = 10.0f, .y = 22.0f},
+              Vector2{.x = 7.0f, .y = 8.0f},
               PLAYER
           )
       ) {}
@@ -466,13 +466,13 @@ struct Player : public Entity {
   }
 
   void updateAnimationState() const {
-    if (mCatAtlas == nullptr) return;
+    if (mPlayerAtlas == nullptr) return;
     if (!mIsGrounded) {
-      mCatAtlas->setState(PlayerState::JUMP, mFacingRight);
+      mPlayerAtlas->setState(PlayerState::JUMP, mFacingRight);
     } else if (mVelocity.x != 0.0f) {
-      mCatAtlas->setState(PlayerState::RUN, mFacingRight);
+      mPlayerAtlas->setState(PlayerState::RUN, mFacingRight);
     } else {
-      mCatAtlas->setState(PlayerState::IDLE, mFacingRight);
+      mPlayerAtlas->setState(PlayerState::IDLE, mFacingRight);
     }
   }
 };
@@ -536,7 +536,7 @@ struct GameLevel : Scene {
       mGoalTile(goalTile),
       mNextScene(nextScene),
       mGoalTexture(goalTexture) {
-    mPlayer.mCatAtlas = gCatAtlas.get();
+    mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
   virtual bool respawnOrLose() {
@@ -557,7 +557,7 @@ struct GameLevel : Scene {
 
   void initialise() override {
     mTileMap.mTileSet = gTileSet.get();
-    mPlayer.mCatAtlas = gCatAtlas.get();
+    mPlayer.mPlayerAtlas = gCatAtlas.get();
     mPlayer.mPosition = {
         .x = mTileMap.mLeftBoundary + mSpawnTile.x * mTileMap.mTileSize,
         .y = mTileMap.mTopBoundary + mSpawnTile.y * mTileMap.mTileSize,
@@ -586,8 +586,8 @@ struct GameLevel : Scene {
       if (respawnOrLose()) return;
     }
     mPlayer.updateAnimationState();
-    if (mPlayer.mCatAtlas != nullptr) {
-      mPlayer.mCatAtlas->tick(deltaTime);
+    if (mPlayer.mPlayerAtlas != nullptr) {
+      mPlayer.mPlayerAtlas->tick(deltaTime);
     }
     if (mGoal != nullptr) {
       mGoal->tick(deltaTime);
@@ -604,9 +604,9 @@ struct GameLevel : Scene {
       mGoal->render(0.0);
     }
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
-    if (mPlayer.mCatAtlas) {
+    if (mPlayer.mPlayerAtlas) {
       const float halfH = hitbox != nullptr ? hitbox->mDim.y / 2.0f : 7.0f;
-      mPlayer.mCatAtlas->render(
+      mPlayer.mPlayerAtlas->render(
           {.x = mPlayer.mPosition.x - 16.0f,
            .y = mPlayer.mPosition.y + halfH - 32.0f},
           {.x = 1.0f, .y = 1.0f}

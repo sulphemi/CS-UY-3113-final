@@ -480,7 +480,8 @@ struct Player : public PhysicsEntity {
       mVelocity.x = 0.0f;
       return;
     }
-    if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f) {
+    if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f &&
+        mIsGrounded) {
       if (IsKeyDown(KEY_LEFT) && !IsKeyDown(KEY_RIGHT)) {
         mFacingRight = false;
       } else if (IsKeyDown(KEY_RIGHT) && !IsKeyDown(KEY_LEFT)) {

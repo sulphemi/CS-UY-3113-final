@@ -46,7 +46,7 @@ void drawRectangle(Vector2 topRight, Vector2 wh, Color color) {
 void drawText(
     std::string_view text, Color color, Vector2 position, float scale
 ) {
-  constexpr int COLS = 31;
+  constexpr int COLS = 32;
   constexpr int ROWS = 3;
   const float cellW = static_cast<float>(gFontTexture.width) / COLS;
   const float cellH = static_cast<float>(gFontTexture.height) / ROWS;
@@ -59,11 +59,11 @@ void drawText(
       cursorY += cellH * scale;
       continue;
     }
-    if (c < 32 || c > 126) {
+    if (c <= 32 || c > 126) {
       cursorX += cellW * scale;
       continue;
     }
-    const int idx = c - 34;
+    const int idx = c - 32;
     const int col = idx % COLS;
     const int row = idx / COLS;
     DrawTexturePro(

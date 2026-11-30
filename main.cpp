@@ -70,6 +70,7 @@ Texture2D gBossDashTexture;
 Texture2D gBossAttack1Texture;
 Texture2D gBossAttack2Texture;
 Texture2D gBossAttack3Texture;
+Texture2D gBossKneelTexture;
 std::unique_ptr<BossAtlas> gBossAtlas;
 Texture2D gMenuTexture;
 Texture2D gSelectPlayTexture;
@@ -171,6 +172,7 @@ void init() {
   gBossAttack1Texture = LoadTexture("assets/sprites/samurai/attack1.png");
   gBossAttack2Texture = LoadTexture("assets/sprites/samurai/attack2.png");
   gBossAttack3Texture = LoadTexture("assets/sprites/samurai/attack3.png");
+  gBossKneelTexture = LoadTexture("assets/sprites/samurai/kneel.png");
   gBossAtlas = std::make_unique<BossAtlas>(
       &gBossIdleTexture,
       &gBossWalkTexture,
@@ -281,6 +283,7 @@ void shutdown() {
   UnloadTexture(gSelectPlayTexture);
   UnloadTexture(gMenuTexture);
   gBossAtlas.reset();
+  UnloadTexture(gBossKneelTexture);
   UnloadTexture(gBossAttack3Texture);
   UnloadTexture(gBossAttack2Texture);
   UnloadTexture(gBossAttack1Texture);

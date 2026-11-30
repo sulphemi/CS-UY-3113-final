@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <functional>
 #include <print>
 #include <unordered_map>
 #include <utility>
@@ -338,8 +339,14 @@ struct PhysicsEntity : public Entity {
   float mKnockbackVelocityX = 0.0f;
   bool mIsGrounded = false;
   float mGravity = 540.0f;
+  int mHp = 1;
 
   using Entity::Entity;
+
+  virtual bool takeDamage(int amount = 1) {
+    mHp -= amount;
+    return mHp <= 0;
+  }
 
   const RectangleHitbox* getHitbox() const {
     return static_cast<const RectangleHitbox*>(mHitbox.get());
@@ -427,6 +434,7 @@ struct Player : public PhysicsEntity {
   bool mFacingRight = true;
   bool mIsSlowWalking = false;
   bool mInvunerable = false;
+  bool mInTrigger = false;
 
   static constexpr float ROLL_SPEED = 100.0f;
 
@@ -458,6 +466,8 @@ struct Player : public PhysicsEntity {
               PLAYER
           )
       ) {}
+
+  using PhysicsEntity::takeDamage;
 
   void takeDamage(float knockbackVelocityX) {
     mAttackTimer = 0.0f;
@@ -517,7 +527,7 @@ struct Player : public PhysicsEntity {
     const float speed = mIsSlowWalking ? mSlowWalkSpeed : mMoveSpeed;
     mVelocity.x = moveDir * speed;
 
-    if ((IsKeyPressed(KEY_Z) && mIsGrounded)) {
+    if ((IsKeyPressed(KEY_Z) && mIsGrounded && !mInTrigger)) {
       mVelocity.y = mJumpSpeed;
       mIsGrounded = false;
     }
@@ -549,11 +559,11 @@ struct Player : public PhysicsEntity {
           mAttackHitboxSpawned = true;
           PlaySound(gAirSwingSound);
           mAttacks.clear();
-          mAttacks.push_back(Attack(
+          mAttacks.emplace_back(
               Vector2{.x = 36.0f, .y = 20.0f},
               Vector2{.x = mFacingRight ? 20.0f : -6.0f, .y = 6.0f},
               HitboxType::PLAYER_ATTACK
-          ));
+          );
         }
         if (frame > 6 || mAttackTimer <= 0.0f) {
           mAttacks.clear();
@@ -1006,11 +1016,13 @@ extern AppStatus gAppStatus;
 struct Dialogue {
   std::vector<std::pair<std::string_view, std::string_view>> mLines;
   size_t mCurrentIndex = 0;
+  bool mJustClosed = false;
 
   void start(std::vector<std::pair<std::string_view, std::string_view>> lines) {
     if (lines.empty()) return;
     mLines = std::move(lines);
     mCurrentIndex = 0;
+    mJustClosed = false;
     gAppStatus = DIALOGUE;
   }
 
@@ -1021,6 +1033,7 @@ struct Dialogue {
       if (mCurrentIndex >= mLines.size()) {
         mLines.clear();
         mCurrentIndex = 0;
+        mJustClosed = true;
         gAppStatus = RUNNING;
       }
     }
@@ -1054,10 +1067,55 @@ struct Dialogue {
   }
 };
 
+extern Dialogue gDialogue;
+extern Texture2D gBossKneelTexture;
+
+struct Interactable : public Entity {
+  std::function<void()> mOnInteract;
+  bool mPlayerInRange = false;
+
+  Interactable(
+      Vector2 position,
+      std::unique_ptr<Renderable> sprite,
+      std::unique_ptr<Hitbox> hitbox,
+      std::function<void()> onInteract
+  ) :
+      Entity(position, std::move(sprite), std::move(hitbox)),
+      mOnInteract(std::move(onInteract)) {}
+
+  void checkInteraction(const Entity& player) {
+    mPlayerInRange = isCollidingWith(player);
+    if (mPlayerInRange && !gDialogue.mJustClosed && IsKeyPressed(KEY_Z) &&
+        mOnInteract) {
+      mOnInteract();
+    }
+  }
+
+  void render(double /*deltaTime*/) override {
+    if (mSprite) {
+      mSprite->render(
+          {.x = mPosition.x - 48.0f, .y = mPosition.y - 24.0f},
+          {.x = 1.0f, .y = 1.0f}
+      );
+    }
+    if (mPlayerInRange) {
+      drawText(
+          "Z", WHITE, {.x = mPosition.x - 4.0f, .y = mPosition.y - 36.0f}, 0.5f
+      );
+    }
+#ifdef DEBUG
+    if (mHitbox) {
+      mHitbox->render(mPosition);
+    }
+#endif
+  }
+};
+
 struct GameLevel : Scene {
   std::vector<Platform> mPlatforms;
   Player mPlayer;
   std::vector<std::unique_ptr<PhysicsEntity>> mEnemies;
+  std::vector<std::unique_ptr<Interactable>> mInteractables;
   Vector2 mSpawnPosition;
   float mFallBoundary;
 
@@ -1132,28 +1190,65 @@ struct GameLevel : Scene {
       }
     }
     for (Attack& attack : mPlayer.mAttacks) {
-      for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
-        if (!attack.hasHit(enemy.get()) && enemy->mHitbox &&
+      for (size_t i = 0; i < mEnemies.size();) {
+        PhysicsEntity* enemy = mEnemies[i].get();
+        if (!attack.hasHit(enemy) && enemy->mHitbox &&
             attack.isColliding(
                 mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
             )) {
-          attack.markHit(enemy.get());
+          attack.markHit(enemy);
           PlaySound(gHitSound);
           const float dir =
               (enemy->mPosition.x >= mPlayer.mPosition.x) ? 1.0f : -1.0f;
           enemy->applyKnockback(dir * 120.0f);
 #ifdef DEBUG
-          std::println("hit {}", static_cast<const void*>(enemy.get()));
+          std::println("hit {}", static_cast<const void*>(enemy));
 #endif
+          if (enemy->takeDamage(1)) {
+            mInteractables.push_back(
+                std::make_unique<Interactable>(
+                    enemy->mPosition,
+                    std::make_unique<AnimatedSprite>(
+                        &gBossKneelTexture,
+                        1,
+                        1.0,
+                        false,
+                        Vector2{.x = 0.0f, .y = 32.0f}
+                    ),
+                    std::make_unique<RectangleHitbox>(
+                        Vector2{.x = 40.0f, .y = 40.0f},
+                        Vector2{.x = 0.0f, .y = 0.0f},
+                        HitboxType::TRIGGER
+                    ),
+                    []() {
+                      gDialogue.start({{"samurai", "gg"}, {"you", "ggez"}});
+                    }
+                )
+            );
+            mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(i));
+            continue;
+          }
         }
+        i++;
       }
     }
+    mPlayer.mInTrigger = false;
+    for (std::unique_ptr<Interactable>& interactable : mInteractables) {
+      interactable->checkInteraction(mPlayer);
+      if (interactable->mPlayerInRange) {
+        mPlayer.mInTrigger = true;
+      }
+    }
+    gDialogue.mJustClosed = false;
   }
 
   void render() override {
     ClearBackground(mBackgroundColor);
     for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
       enemy->render(0.0);
+    }
+    for (const std::unique_ptr<Interactable>& interactable : mInteractables) {
+      interactable->render(0.0);
     }
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
     if (mPlayer.mPlayerAtlas) {

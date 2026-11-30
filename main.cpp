@@ -33,6 +33,9 @@ Sound gErrorSound;
 Sound gFolderSound;
 Sound gShutdownSound;
 Sound gHitSound;
+Sound gAirSwingSound;
+Sound gHurtSound;
+Sound gSwordSwingSound;
 std::unique_ptr<EndScreen> gWinMenu =
     std::make_unique<EndScreen>(&gWinTexture, &gPaperSound);
 std::unique_ptr<EndScreen> gLoseMenu =
@@ -126,6 +129,9 @@ void init() {
   gFolderSound = LoadSound("assets/sounds/folder.ogg");
   gShutdownSound = LoadSound("assets/sounds/shutdown.mp3");
   gHitSound = LoadSound("assets/sounds/hit.mp3");
+  gAirSwingSound = LoadSound("assets/sounds/air-swing.ogg");
+  gHurtSound = LoadSound("assets/sounds/hurt.mp3");
+  gSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
 
   SetSoundVolume(gErrorSound, 0.33f);
   SetSoundVolume(gShutdownSound, 0.33f);
@@ -277,6 +283,9 @@ void shutdown() {
   UnloadTexture(gPlayerRisingTexture);
   UnloadTexture(gPlayerRunTexture);
   UnloadTexture(gPlayerIdleTexture);
+  UnloadSound(gSwordSwingSound);
+  UnloadSound(gHurtSound);
+  UnloadSound(gAirSwingSound);
   UnloadSound(gHitSound);
   UnloadSound(gShutdownSound);
   UnloadSound(gFolderSound);

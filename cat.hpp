@@ -323,6 +323,10 @@ struct Platform {
       mHitbox(dim) {}
 };
 
+extern Sound gAirSwingSound;
+extern Sound gHurtSound;
+extern Sound gSwordSwingSound;
+
 struct PhysicsEntity : public Entity {
   static constexpr float KNOCKBACK_DECAY = 600.0f;
 
@@ -513,6 +517,7 @@ struct Player : public PhysicsEntity {
             mPlayerAtlas->mSprites[PlayerState::ATTACK]->mCurrentFrame;
         if (!mAttackHitboxSpawned && frame >= 3) {
           mAttackHitboxSpawned = true;
+          PlaySound(gAirSwingSound);
           mAttacks.clear();
           mAttacks.push_back(Attack(
               Vector2{.x = 36.0f, .y = 20.0f},
@@ -811,6 +816,7 @@ struct Boss1 : public PhysicsEntity {
           const int frame = mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame;
           if (!mAttackHitboxSpawned && frame >= 3) {
             mAttackHitboxSpawned = true;
+            PlaySound(gSwordSwingSound);
             mAttacks.clear();
             mAttacks.emplace_back(
                 Vector2{.x = 44.0f, .y = 28.0f},
@@ -834,6 +840,7 @@ struct Boss1 : public PhysicsEntity {
           const int frame = mBossAtlas->mSprites[BOSS_ATTACK2]->mCurrentFrame;
           if (!mAttackHitboxSpawned && frame >= 3) {
             mAttackHitboxSpawned = true;
+            PlaySound(gSwordSwingSound);
             mAttacks.clear();
             mAttacks.emplace_back(
                 Vector2{.x = 50.0f, .y = 28.0f},
@@ -861,6 +868,7 @@ struct Boss1 : public PhysicsEntity {
           const int frame = mBossAtlas->mSprites[BOSS_ATTACK3]->mCurrentFrame;
           if (!mAttackHitboxSpawned && frame >= 2) {
             mAttackHitboxSpawned = true;
+            PlaySound(gSwordSwingSound);
             mAttacks.clear();
             mAttacks.emplace_back(
                 Vector2{.x = 40.0f, .y = 28.0f},
@@ -919,6 +927,9 @@ extern Sound gErrorSound;
 extern Sound gFolderSound;
 extern Sound gPaperSound;
 extern Sound gHitSound;
+extern Sound gAirSwingSound;
+extern Sound gHurtSound;
+extern Sound gSwordSwingSound;
 void triggerLose();
 
 struct Goal : public Entity {
@@ -1007,6 +1018,7 @@ struct GameLevel : Scene {
                 enemy->mPosition, *mPlayer.mHitbox, mPlayer.mPosition
             )) {
           attack.markHit(&mPlayer);
+          PlaySound(gHurtSound);
           // TODO: deal damage
           // gGameState.lives--;
           if (gGameState.lives <= 0) {

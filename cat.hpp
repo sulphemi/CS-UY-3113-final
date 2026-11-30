@@ -221,11 +221,26 @@ struct AnimatedSprite : public Renderable {
   }
 };
 
-enum PlayerState : unsigned char { IDLE, RUN, JUMP, HURT, COUNT };
+enum PlayerState : unsigned char {
+  IDLE,
+  RUN,
+  RISING,
+  FALLING,
+  CROUCH_IDLE,
+  CROUCH_WALK,
+  ATTACK,
+  HURT,
+  COUNT
+};
 
 struct PlayerAtlas : public Renderable {
   static constexpr int IDLE_FRAMES = 10;
   static constexpr int RUN_FRAMES = 8;
+  static constexpr int RISING_FRAMES = 3;
+  static constexpr int FALLING_FRAMES = 3;
+  static constexpr int CROUCH_IDLE_FRAMES = 10;
+  static constexpr int CROUCH_WALK_FRAMES = 10;
+  static constexpr int ATTACK_FRAMES = 8;
 
   std::array<std::unique_ptr<AnimatedSprite>, PlayerState::COUNT> mSprites;
   PlayerState mCurrentState = PlayerState::IDLE;
@@ -234,6 +249,11 @@ struct PlayerAtlas : public Renderable {
   PlayerAtlas(
       const Texture2D* idleTexture,
       const Texture2D* runTexture,
+      const Texture2D* risingTexture,
+      const Texture2D* fallingTexture,
+      const Texture2D* crouchIdleTexture,
+      const Texture2D* crouchWalkTexture,
+      const Texture2D* attackTexture,
       double fps = 12.0
   ) :
       Renderable(idleTexture) {
@@ -241,6 +261,21 @@ struct PlayerAtlas : public Renderable {
         std::make_unique<AnimatedSprite>(idleTexture, IDLE_FRAMES, fps);
     mSprites[PlayerState::RUN] =
         std::make_unique<AnimatedSprite>(runTexture, RUN_FRAMES, fps);
+    mSprites[PlayerState::RISING] = std::make_unique<AnimatedSprite>(
+        risingTexture, RISING_FRAMES, fps, false
+    );
+    mSprites[PlayerState::FALLING] = std::make_unique<AnimatedSprite>(
+        fallingTexture, FALLING_FRAMES, fps, false
+    );
+    mSprites[PlayerState::CROUCH_IDLE] = std::make_unique<AnimatedSprite>(
+        crouchIdleTexture, CROUCH_IDLE_FRAMES, fps
+    );
+    mSprites[PlayerState::CROUCH_WALK] = std::make_unique<AnimatedSprite>(
+        crouchWalkTexture, CROUCH_WALK_FRAMES, fps
+    );
+    mSprites[PlayerState::ATTACK] = std::make_unique<AnimatedSprite>(
+        attackTexture, ATTACK_FRAMES, fps, false, Vector2{.x = 8.0f, .y = 8.0f}
+    );
   }
 
   void setState(PlayerState state, bool facingRight = true) {
@@ -287,10 +322,16 @@ struct Player : public Entity {
   Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
   bool mIsGrounded = false;
   bool mFacingRight = true;
+  bool mIsSlowWalking = false;
 
   float mMoveSpeed = 95.0f;
+  float mSlowWalkSpeed = 45.0f;
   float mJumpSpeed = -215.0f;
   float mGravity = 540.0f;
+  float mAttackTimer = 0.0f;
+  float mAttackDuration = 8.0f / 12.0f;
+  float mAttackCooldown = 0.0f;
+  float mAttackCooldownDuration = 0.6f;
 
   Player() :
       Entity(
@@ -310,21 +351,30 @@ struct Player : public Entity {
 
   void processInput() {
     float moveDir = 0.0f;
-    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) {
+    if (IsKeyDown(KEY_LEFT)) {
       moveDir -= 1.0f;
       mFacingRight = false;
     }
-    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) {
+    if (IsKeyDown(KEY_RIGHT)) {
       moveDir += 1.0f;
       mFacingRight = true;
     }
-    mVelocity.x = moveDir * mMoveSpeed;
+    const float speed = mIsSlowWalking ? mSlowWalkSpeed : mMoveSpeed;
+    mVelocity.x = moveDir * speed;
 
-    if ((IsKeyPressed(KEY_W) || IsKeyPressed(KEY_UP) ||
-         IsKeyPressed(KEY_SPACE)) &&
-        mIsGrounded) {
+    if ((IsKeyPressed(KEY_UP) && mIsGrounded)) {
       mVelocity.y = mJumpSpeed;
       mIsGrounded = false;
+    }
+
+    if (IsKeyPressed(KEY_X) && mAttackCooldown <= 0.0f) {
+      mAttackTimer = mAttackDuration;
+      mAttackCooldown = mAttackCooldownDuration;
+    }
+
+    // TODO: temporary, remove later
+    if (IsKeyPressed(KEY_SPACE)) {
+      mIsSlowWalking = !mIsSlowWalking;
     }
   }
 
@@ -382,6 +432,15 @@ struct Player : public Entity {
   }
 
   void update(float deltaTime, const std::vector<Platform>& platforms) {
+    if (mAttackTimer > 0.0f) {
+      mAttackTimer -= deltaTime;
+      if (mAttackTimer < 0.0f) mAttackTimer = 0.0f;
+    }
+    if (mAttackCooldown > 0.0f) {
+      mAttackCooldown -= deltaTime;
+      if (mAttackCooldown < 0.0f) mAttackCooldown = 0.0f;
+    }
+
     mIsGrounded = false;
     mVelocity.y += mGravity * deltaTime;
 
@@ -393,9 +452,21 @@ struct Player : public Entity {
   }
 
   void updateAnimationState() const {
-    if (mPlayerAtlas == nullptr) return;
-    if (!mIsGrounded) {
-      mPlayerAtlas->setState(PlayerState::JUMP, mFacingRight);
+    if (!mPlayerAtlas) return;
+    if (mAttackTimer > 0.0f) {
+      mPlayerAtlas->setState(PlayerState::ATTACK, mFacingRight);
+    } else if (!mIsGrounded) {
+      if (mVelocity.y < 0.0f) {
+        mPlayerAtlas->setState(PlayerState::RISING, mFacingRight);
+      } else {
+        mPlayerAtlas->setState(PlayerState::FALLING, mFacingRight);
+      }
+    } else if (mIsSlowWalking) {
+      if (mVelocity.x != 0.0f) {
+        mPlayerAtlas->setState(PlayerState::CROUCH_WALK, mFacingRight);
+      } else {
+        mPlayerAtlas->setState(PlayerState::CROUCH_IDLE, mFacingRight);
+      }
     } else if (mVelocity.x != 0.0f) {
       mPlayerAtlas->setState(PlayerState::RUN, mFacingRight);
     } else {

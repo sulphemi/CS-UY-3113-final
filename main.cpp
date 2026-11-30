@@ -50,6 +50,11 @@ Scene* gCurrentScene = nullptr;
 
 Texture2D gPlayerIdleTexture;
 Texture2D gPlayerRunTexture;
+Texture2D gPlayerRisingTexture;
+Texture2D gPlayerFallingTexture;
+Texture2D gPlayerCrouchIdleTexture;
+Texture2D gPlayerCrouchWalkTexture;
+Texture2D gPlayerAttackTexture;
 std::unique_ptr<PlayerAtlas> gCatAtlas;
 Texture2D gMenuTexture;
 Texture2D gSelectPlayTexture;
@@ -116,8 +121,22 @@ void init() {
 
   gPlayerIdleTexture = LoadTexture("assets/sprites/player-idle.png");
   gPlayerRunTexture = LoadTexture("assets/sprites/player-run.png");
+  gPlayerRisingTexture = LoadTexture("assets/sprites/player-rising.png");
+  gPlayerFallingTexture = LoadTexture("assets/sprites/player-falling.png");
+  gPlayerCrouchIdleTexture =
+      LoadTexture("assets/sprites/player-crouch-idle.png");
+  gPlayerCrouchWalkTexture =
+      LoadTexture("assets/sprites/player-crouch-walk.png");
+  gPlayerAttackTexture = LoadTexture("assets/sprites/player-attack.png");
   gCatAtlas = std::make_unique<PlayerAtlas>(
-      &gPlayerIdleTexture, &gPlayerRunTexture, 12.0
+      &gPlayerIdleTexture,
+      &gPlayerRunTexture,
+      &gPlayerRisingTexture,
+      &gPlayerFallingTexture,
+      &gPlayerCrouchIdleTexture,
+      &gPlayerCrouchWalkTexture,
+      &gPlayerAttackTexture,
+      12.0
   );
   gMenuTexture = LoadTexture("assets/sprites/main-menu.png");
   gSelectPlayTexture = LoadTexture("assets/sprites/select-play.png");
@@ -211,6 +230,11 @@ void shutdown() {
   UnloadTexture(gSelectPlayTexture);
   UnloadTexture(gMenuTexture);
   gCatAtlas.reset();
+  UnloadTexture(gPlayerAttackTexture);
+  UnloadTexture(gPlayerCrouchWalkTexture);
+  UnloadTexture(gPlayerCrouchIdleTexture);
+  UnloadTexture(gPlayerFallingTexture);
+  UnloadTexture(gPlayerRisingTexture);
   UnloadTexture(gPlayerRunTexture);
   UnloadTexture(gPlayerIdleTexture);
   UnloadSound(gShutdownSound);

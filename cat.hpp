@@ -1221,7 +1221,17 @@ struct GameLevel : Scene {
                         HitboxType::TRIGGER
                     ),
                     []() {
-                      gDialogue.start({{"samurai", "gg"}, {"you", "ggez"}});
+                      gDialogue.start({
+                          // clang-format off
+                        {"samurai", "gg"},
+                        {"you", "ggez"},
+                        {"samurai", "oh yeah?"},
+                        {"samurai", "say that again i dare you"},
+                        {"you", "i said ggez"},
+                        {"samurai", "now you've done it..."},
+                        {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
+                          // clang-format on
+                      });
                     }
                 )
             );

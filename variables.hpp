@@ -17,8 +17,12 @@ enum AppStatus : char {
   TRANSITION
 };
 
+constexpr int PLAYER_MAX_HP = 20;
+constexpr int BOSS_MAX_HP = 50;
+
 struct GameState {
-  int lives;
+  int hp = PLAYER_MAX_HP;
+  int maxHp = PLAYER_MAX_HP;
 };
 
 // clang-format off

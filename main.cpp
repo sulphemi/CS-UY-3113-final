@@ -20,14 +20,15 @@ extern constexpr int SCREEN_HEIGHT = ORIGINAL_HEIGHT * SCREEN_SCALE;
 constexpr int FPS = 60;
 
 AppStatus gAppStatus = RUNNING;
-GameState gGameState = {.lives = 3};
+GameState gGameState = {.hp = PLAYER_MAX_HP, .maxHp = PLAYER_MAX_HP};
 
 constexpr float FIXED_TIMESTEP = 1.0f / FPS;
 float gTimeAccumulator = 0.0f;
 float gPreviousTicks = 0.0f;
 
-Texture2D gWinTexture;
-Texture2D gLoseTexture;
+Texture2D gEndWinTexture;
+Texture2D gEndDeadTexture;
+Texture2D gEndFallTexture;
 Sound gPaperSound;
 Sound gErrorSound;
 Sound gFolderSound;
@@ -37,9 +38,11 @@ Sound gAirSwingSound;
 Sound gHurtSound;
 Sound gSwordSwingSound;
 std::unique_ptr<EndScreen> gWinMenu =
-    std::make_unique<EndScreen>(&gWinTexture, &gPaperSound);
-std::unique_ptr<EndScreen> gLoseMenu =
-    std::make_unique<EndScreen>(&gLoseTexture, &gShutdownSound);
+    std::make_unique<EndScreen>(&gEndWinTexture, &gPaperSound, false);
+std::unique_ptr<EndScreen> gDeadMenu =
+    std::make_unique<EndScreen>(&gEndDeadTexture, &gShutdownSound, true);
+std::unique_ptr<EndScreen> gFallMenu =
+    std::make_unique<EndScreen>(&gEndFallTexture, &gShutdownSound, true);
 
 Texture2D gRoom1BgTexture;
 
@@ -84,7 +87,7 @@ std::unique_ptr<GameLevel> gRoom3 = std::make_unique<GameLevel>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
     },
-    Vector2{.x = 0.0f, .y = 65.0f},
+    Vector2{.x = 0.0f, .y = 79.0f},
     400.0f,
     &gRoom1BgTexture,
     [](GameLevel& /*level*/) { switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME); }
@@ -94,14 +97,14 @@ std::unique_ptr<GameLevel> gRoom2 = std::make_unique<Room2Level>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f})
     },
-    Vector2{.x = 0.0f, .y = 65.0f},
+    Vector2{.x = 0.0f, .y = 79.0f},
     ROOM2_DURATION,
     gRoom3.get(),
     TransitionOptions{
         .mOutShader = &gFadeShader,
         .mInShader = &gFadeShader,
         .mOutDuration = 5.0f,
-        .mInDuration = 0.15f,
+        .mInDuration = 2.0f,
         .mColor = WHITE,
     },
     400.0f,
@@ -112,6 +115,7 @@ std::unique_ptr<GameLevel> gRoom2 = std::make_unique<Room2Level>(
 Camera2D gCamera = {};
 std::unique_ptr<MainMenu> gMainMenu;
 Scene* gCurrentScene = nullptr;
+Scene* gLastRoom = nullptr;
 Dialogue gDialogue;
 TransitionShader gFadeShader;
 TransitionShader gExplodeShader;
@@ -147,22 +151,55 @@ Texture2D gNumbersTexture;
 Texture2D gPixelTexture;
 Texture2D gFontTexture;
 
-void startGame() {
-  gRoom->initialise();
-
+void setupGameCamera(const Scene* scene) {
   gCamera.offset = {
       .x = SCREEN_WIDTH / 2.0f,
       .y = SCREEN_HEIGHT / 2.0f,
   };
   gCamera.rotation = 0.0f;
   gCamera.zoom = SCREEN_SCALE * 2.0f;
-  gCamera.target = gRoom->mPlayer.mPosition;
+  if (scene) {
+    if (const Vector2* target = scene->getCameraTarget()) {
+      gCamera.target = *target;
+    }
+  }
+}
+
+void startGame() {
+  gGameState.hp = gGameState.maxHp;
+  gRoom->initialise();
+  setupGameCamera(gRoom.get());
   gCurrentScene = gRoom.get();
 }
 
-void triggerLose() {
-  gCurrentScene = gLoseMenu.get();
+void triggerDead() {
+  gLastRoom = gCurrentScene;
+  gCurrentScene = gDeadMenu.get();
   gCurrentScene->initialise();
+}
+
+void triggerFall() {
+  gLastRoom = gCurrentScene;
+  gCurrentScene = gFallMenu.get();
+  gCurrentScene->initialise();
+}
+
+void retryLastRoom() {
+  gAppStatus = RUNNING;
+  gGameState.hp = gGameState.maxHp;
+  gTransition.reset();
+  gDialogue.mLines.clear();
+  gDialogue.mOnComplete = nullptr;
+  gDialogue.mCurrentIndex = 0;
+  gDialogue.mJustClosed = false;
+
+  Scene* targetRoom = gLastRoom ? gLastRoom : gRoom.get();
+  gCurrentScene = targetRoom;
+  gCurrentScene->initialise();
+  setupGameCamera(gCurrentScene);
+
+  gTimeAccumulator = 0.0f;
+  gPreviousTicks = static_cast<float>(GetTime());
 }
 
 void resetMenuCamera() {
@@ -174,7 +211,8 @@ void resetMenuCamera() {
 
 void reset() {
   gAppStatus = RUNNING;
-  gGameState.lives = 3;
+  gGameState.hp = gGameState.maxHp;
+  gLastRoom = nullptr;
   gTransition.reset();
   gDialogue.mLines.clear();
   gDialogue.mOnComplete = nullptr;
@@ -269,8 +307,9 @@ void init() {
   gFolderTexture = LoadTexture("assets/sprites/folder.png");
   gFileTexture = LoadTexture("assets/sprites/file.png");
   gHealthBarTexture = LoadTexture("assets/sprites/health-bar.png");
-  gWinTexture = LoadTexture("assets/sprites/win.png");
-  gLoseTexture = LoadTexture("assets/sprites/lose.png");
+  gEndWinTexture = LoadTexture("assets/sprites/endscreen/end-win.png");
+  gEndDeadTexture = LoadTexture("assets/sprites/endscreen/end-dead.png");
+  gEndFallTexture = LoadTexture("assets/sprites/endscreen/end-fall.png");
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
   gPixelTexture = LoadTexture("assets/sprites/pixel.png");
   gFontTexture = LoadTexture("assets/sprites/vt323.png");
@@ -381,10 +420,12 @@ void render(double /*deltaTime*/) {
 
 void shutdown() {
   gCurrentScene = nullptr;
+  gLastRoom = nullptr;
   gCurrentBGM = nullptr;
   gMainMenu.reset();
   gWinMenu.reset();
-  gLoseMenu.reset();
+  gDeadMenu.reset();
+  gFallMenu.reset();
   gRoom2.reset();
   gRoom3.reset();
   gRoom.reset();
@@ -395,8 +436,9 @@ void shutdown() {
   UnloadTexture(gFontTexture);
   UnloadTexture(gPixelTexture);
   UnloadTexture(gNumbersTexture);
-  UnloadTexture(gLoseTexture);
-  UnloadTexture(gWinTexture);
+  UnloadTexture(gEndFallTexture);
+  UnloadTexture(gEndDeadTexture);
+  UnloadTexture(gEndWinTexture);
   UnloadTexture(gHealthBarTexture);
   UnloadTexture(gFileTexture);
   UnloadTexture(gFolderTexture);

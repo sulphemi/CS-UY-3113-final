@@ -342,11 +342,13 @@ struct PhysicsEntity : public Entity {
   bool mIsGrounded = false;
   float mGravity = 540.0f;
   int mHp = 1;
+  int mMaxHp = 1;
 
   using Entity::Entity;
 
   virtual bool takeDamage(int amount = 1) {
     mHp -= amount;
+    if (mHp < 0) mHp = 0;
     return mHp <= 0;
   }
 
@@ -473,7 +475,10 @@ struct Player : public PhysicsEntity {
               Vector2{.x = 7.0f, .y = 8.0f},
               PLAYER
           )
-      ) {}
+      ) {
+    mMaxHp = PLAYER_MAX_HP;
+    mHp = mMaxHp;
+  }
 
   using PhysicsEntity::takeDamage;
 
@@ -790,6 +795,8 @@ struct Boss1 : public PhysicsEntity {
           )
       ),
       mBossAtlas(gBossAtlas.get()) {
+    mMaxHp = BOSS_MAX_HP;
+    mHp = mMaxHp;
     enterIdle();
   }
 
@@ -999,7 +1006,9 @@ extern Sound gHitSound;
 extern Sound gAirSwingSound;
 extern Sound gHurtSound;
 extern Sound gSwordSwingSound;
-void triggerLose();
+void triggerDead();
+void triggerFall();
+void retryLastRoom();
 
 struct Goal : public Entity {
   Scene* mNextScene;
@@ -1268,6 +1277,7 @@ struct RoomTransition {
 extern RoomTransition gTransition;
 
 struct GameLevel;
+extern std::unique_ptr<GameLevel> gRoom;
 extern std::unique_ptr<GameLevel> gRoom2;
 
 struct Dialogue {
@@ -1402,17 +1412,60 @@ struct GameLevel : Scene {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
-  virtual bool respawnOrLose() {
-    gGameState.lives--;
-    PlaySound(gErrorSound);
-    if (gGameState.lives <= 0) {
-      triggerLose();
-      return true;
-    }
-    mPlayer.mPosition = mSpawnPosition;
-    mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
-    mPlayer.mIsGrounded = false;
-    return false;
+  void defeatEnemy(size_t index) {
+    if (index >= mEnemies.size()) return;
+    const Vector2 interactablePos = mEnemies[index]->mPosition;
+    mInteractables.push_back(
+        std::make_unique<Interactable>(
+            interactablePos,
+            std::make_unique<AnimatedSprite>(
+                &gBossKneelTexture,
+                1,
+                1.0,
+                false,
+                Vector2{.x = 0.0f, .y = 32.0f}
+            ),
+            std::make_unique<RectangleHitbox>(
+                Vector2{.x = 40.0f, .y = 40.0f},
+                Vector2{.x = 0.0f, .y = 0.0f},
+                HitboxType::TRIGGER
+            ),
+            [interactablePos]() {
+              gDialogue.start(
+                  {
+                      // clang-format off
+                      {"samurai", "gg"},
+                      {"you", "ggez"},
+                      {"samurai", "oh yeah?"},
+                      {"samurai", "say that again i dare you"},
+                      {"you", "i said ggez"},
+                      {"samurai", "now you've done it..."},
+                      {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
+                      // clang-format on
+                  },
+                  [interactablePos]() {
+                    gTransition.start(
+                        gRoom2.get(),
+                        TransitionOptions{
+                            .mOutShader = &gExplodeShader,
+                            .mInShader = &gFadeShader,
+                            .mOutDuration = 1.2f,
+                            .mInDuration = 0.15f,
+                            .mColor = BLACK,
+                            .mCenter = worldToScreenUV(
+                                interactablePos,
+                                gCamera,
+                                SCREEN_WIDTH,
+                                SCREEN_HEIGHT
+                            ),
+                        }
+                    );
+                  }
+              );
+            }
+        )
+    );
+    mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
   }
 
   void initialise() override {
@@ -1444,7 +1497,16 @@ struct GameLevel : Scene {
     }
   }
 
-  void processInput(float /*deltaTime*/) override { mPlayer.processInput(); }
+  void processInput(float /*deltaTime*/) override {
+    mPlayer.processInput();
+    // temporary debug feature, remove later
+    if (this == gRoom.get() && IsKeyPressed(KEY_END)) {
+      while (!mEnemies.empty()) {
+        mEnemies[0]->mHp = 0;
+        defeatEnemy(0);
+      }
+    }
+  }
 
   void updateTransition(float deltaTime) override {
     for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
@@ -1460,7 +1522,8 @@ struct GameLevel : Scene {
   void update(float deltaTime) override {
     mPlayer.update(deltaTime, mPlatforms);
     if (mPlayer.mPosition.y > mFallBoundary) {
-      if (respawnOrLose()) return;
+      triggerFall();
+      return;
     }
     mPlayer.updateAnimationState();
     if (mPlayer.mPlayerAtlas) {
@@ -1481,10 +1544,10 @@ struct GameLevel : Scene {
           const float dir =
               (mPlayer.mPosition.x >= enemy->mPosition.x) ? 1.0f : -1.0f;
           mPlayer.takeDamage(dir * 120.0f);
-          // TODO: deal damage
-          // gGameState.lives--;
-          if (gGameState.lives <= 0) {
-            triggerLose();
+          gGameState.hp--;
+          if (gGameState.hp <= 0) {
+            gGameState.hp = 0;
+            triggerDead();
             return;
           }
         }
@@ -1506,58 +1569,7 @@ struct GameLevel : Scene {
           std::println("hit {}", static_cast<const void*>(enemy));
 #endif
           if (enemy->takeDamage(1)) {
-            const Vector2 interactablePos = enemy->mPosition;
-            mInteractables.push_back(
-                std::make_unique<Interactable>(
-                    interactablePos,
-                    std::make_unique<AnimatedSprite>(
-                        &gBossKneelTexture,
-                        1,
-                        1.0,
-                        false,
-                        Vector2{.x = 0.0f, .y = 32.0f}
-                    ),
-                    std::make_unique<RectangleHitbox>(
-                        Vector2{.x = 40.0f, .y = 40.0f},
-                        Vector2{.x = 0.0f, .y = 0.0f},
-                        HitboxType::TRIGGER
-                    ),
-                    [interactablePos]() {
-                      gDialogue.start(
-                          {
-                              // clang-format off
-                              {"samurai", "gg"},
-                              {"you", "ggez"},
-                              {"samurai", "oh yeah?"},
-                              {"samurai", "say that again i dare you"},
-                              {"you", "i said ggez"},
-                              {"samurai", "now you've done it..."},
-                              {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
-                              // clang-format on
-                          },
-                          [interactablePos]() {
-                            gTransition.start(
-                                gRoom2.get(),
-                                TransitionOptions{
-                                    .mOutShader = &gExplodeShader,
-                                    .mInShader = &gFadeShader,
-                                    .mOutDuration = 1.2f,
-                                    .mInDuration = 0.15f,
-                                    .mColor = BLACK,
-                                    .mCenter = worldToScreenUV(
-                                        interactablePos,
-                                        gCamera,
-                                        SCREEN_WIDTH,
-                                        SCREEN_HEIGHT
-                                    ),
-                                }
-                            );
-                          }
-                      );
-                    }
-                )
-            );
-            mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(i));
+            defeatEnemy(i);
             continue;
           }
         }
@@ -1643,9 +1655,71 @@ struct GameLevel : Scene {
   }
 
   void renderUI() override {
-    HealthBar bar(&gHealthBarTexture);
-    bar.setState(gGameState.lives);
-    bar.render({.x = 16.0f, .y = 16.0f}, {.x = 4.0f, .y = 4.0f});
+    // player hp bar in top right
+    const float playerBarW = 360.0f;
+    const float playerBarH = 24.0f;
+    const float playerMargin = 32.0f;
+    const float playerBarRight =
+        static_cast<float>(SCREEN_WIDTH) - playerMargin;
+    const float playerBarLeft = playerBarRight - playerBarW;
+    const float playerHpRatio =
+        (gGameState.maxHp > 0)
+            ? clamp(
+                  static_cast<float>(gGameState.hp) /
+                      static_cast<float>(gGameState.maxHp),
+                  0.0f,
+                  1.0f
+              )
+            : 0.0f;
+    drawRectangle(
+        Vector2{.x = playerBarRight, .y = playerMargin},
+        Vector2{.x = playerBarW, .y = playerBarH},
+        GRAY
+    );
+    if (playerHpRatio > 0.0f) {
+      const float fillW = playerBarW * playerHpRatio;
+      drawRectangle(
+          Vector2{.x = playerBarLeft + fillW, .y = playerMargin},
+          Vector2{.x = fillW, .y = playerBarH},
+          RED
+      );
+    }
+
+    // boss hp bar across bottom
+    if (!mEnemies.empty() && mEnemies[0]) {
+      const PhysicsEntity* boss = mEnemies[0].get();
+      const float bossMarginX = 120.0f;
+      const float bossMarginBottom = 40.0f;
+      const float bossBarW =
+          static_cast<float>(SCREEN_WIDTH) - bossMarginX * 2.0f;
+      const float bossBarH = 28.0f;
+      const float bossBarY =
+          static_cast<float>(SCREEN_HEIGHT) - bossMarginBottom - bossBarH;
+      const float bossHpRatio =
+          (boss->mMaxHp > 0)
+              ? clamp(
+                    static_cast<float>(boss->mHp) /
+                        static_cast<float>(boss->mMaxHp),
+                    0.0f,
+                    1.0f
+                )
+              : 0.0f;
+      drawRectangle(
+          Vector2{
+              .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX, .y = bossBarY
+          },
+          Vector2{.x = bossBarW, .y = bossBarH},
+          GRAY
+      );
+      if (bossHpRatio > 0.0f) {
+        const float fillW = bossBarW * bossHpRatio;
+        drawRectangle(
+            Vector2{.x = bossMarginX + fillW, .y = bossBarY},
+            Vector2{.x = fillW, .y = bossBarH},
+            RED
+        );
+      }
+    }
   }
 
   void shutdown() override {}
@@ -1735,7 +1809,7 @@ struct Room2Level : public TimedGameLevel {
   static constexpr float AURA_MIN_PUSH = 15.0f;
 
   Phase mPhase = PHASE_1;
-  Vector2 mBossPosition = {.x = 0.0f, .y = 60.0f};
+  Vector2 mBossPosition = {.x = 0.0f, .y = 74.0f};
   std::unique_ptr<AnimatedSprite> mBossIdleSprite;
   float mAuraTime = 0.0f;
   float mAuraStartup = -0.15f;
@@ -1937,11 +2011,7 @@ struct MainMenu : public Scene {
     );
   }
 
-  void renderUI() override {
-    HealthBar bar(&gHealthBarTexture);
-    bar.setState(gGameState.lives);
-    // bar.render({.x = 16.0f, .y = 16.0f}, {.x = 4.0f, .y = 4.0f});
-  }
+  void renderUI() override {}
 
   void shutdown() override {}
 };
@@ -1949,10 +2019,16 @@ struct MainMenu : public Scene {
 struct EndScreen : public Scene {
   const Texture2D* mTexture;
   const Sound* mSound;
+  bool mRetryRoom;
 
-  EndScreen(const Texture2D* texture, const Sound* sound = nullptr) :
+  EndScreen(
+      const Texture2D* texture,
+      const Sound* sound = nullptr,
+      bool retryRoom = false
+  ) :
       mTexture(texture),
-      mSound(sound) {}
+      mSound(sound),
+      mRetryRoom(retryRoom) {}
   ~EndScreen() override = default;
 
   void initialise() override {
@@ -1965,7 +2041,11 @@ struct EndScreen : public Scene {
   void processInput(float /*deltaTime*/) override {
     if (IsKeyPressed(KEY_ENTER)) {
       PlaySound(gPaperSound);
-      reset();
+      if (mRetryRoom) {
+        retryLastRoom();
+      } else {
+        reset();
+      }
     }
   }
 
@@ -1973,7 +2053,7 @@ struct EndScreen : public Scene {
 
   void render() override {
     ClearBackground(mBackgroundColor);
-    if (mTexture != nullptr) {
+    if (mTexture) {
       const float width = static_cast<float>(mTexture->width);
       const float height = static_cast<float>(mTexture->height);
       DrawTexturePro(
@@ -1987,11 +2067,7 @@ struct EndScreen : public Scene {
     }
   }
 
-  void renderUI() override {
-    HealthBar bar(&gHealthBarTexture);
-    bar.setState(gGameState.lives);
-    bar.render({.x = 16.0f, .y = 16.0f}, {.x = 4.0f, .y = 4.0f});
-  }
+  void renderUI() override {}
 
   void shutdown() override {}
 };

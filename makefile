@@ -51,6 +51,12 @@ all: $(TARGET)
 %_debug.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -c $< -o $@
 
+main_debug.o: main.cpp cat.hpp
+	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -c $< -o $@
+
+main.o: main.cpp cat.hpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
 # Build rule
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $(TARGET) $(OBJS) $(LIBS)

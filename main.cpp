@@ -37,63 +37,17 @@ std::unique_ptr<EndScreen> gWinMenu =
 std::unique_ptr<EndScreen> gLoseMenu =
     std::make_unique<EndScreen>(&gLoseTexture, &gShutdownSound);
 
-std::unique_ptr<GameLevel> gWinLevel = std::make_unique<GameLevel>(
-    winTiles,
-    20,
-    10,
-    16.0f,
-    Vector2{.x = 2.5f, .y = 1.0f},
-    Vector2{.x = 17.0f, .y = 6.0f},
-    gWinMenu.get(),
-    &gFileTexture
-);
-
-std::unique_ptr<BossLevel> gLevel4 = std::make_unique<BossLevel>(
-    room4Tiles,
-    72,
-    10,
-    16.0f,
-    Vector2{.x = 1.0f, .y = 1.0f},
-    Vector2{.x = 69.0f, .y = 6.0f},
-    gWinLevel.get()
-);
-
-std::unique_ptr<GameLevel> gLevel3 = std::make_unique<GameLevel>(
-    room3Tiles,
-    40,
-    10,
-    16.0f,
-    Vector2{.x = 1.0f, .y = 1.0f},
-    Vector2{.x = 37.0f, .y = 6.0f},
-    gLevel4.get()
-);
-
-std::unique_ptr<GameLevel> gLevel2 = std::make_unique<GameLevel>(
-    room2Tiles,
-    30,
-    10,
-    16.0f,
-    Vector2{.x = 1.0f, .y = 1.0f},
-    Vector2{.x = 27.0f, .y = 6.0f},
-    gLevel3.get()
-);
-
-std::unique_ptr<GameLevel> gLevel1 = std::make_unique<GameLevel>(
-    room1Tiles,
-    26,
-    5,
-    16.0f,
-    Vector2{.x = 2.5f, .y = 1.0f},
-    Vector2{.x = 23.0f, .y = -1.0f},
-    gLevel2.get()
+std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
+    std::vector<Platform>{
+        Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
+    },
+    Vector2{.x = 0.0f, .y = 0.0f}
 );
 
 Camera2D gCamera = {};
 std::unique_ptr<MainMenu> gMainMenu;
 Scene* gCurrentScene = nullptr;
 
-Texture2D gTilesetTexture;
-std::unique_ptr<TileSet> gTileSet;
 Texture2D gPlayerIdleTexture;
 Texture2D gPlayerRunTexture;
 std::unique_ptr<PlayerAtlas> gCatAtlas;
@@ -107,15 +61,15 @@ Texture2D gNumbersTexture;
 Music gBGM;
 
 void startGame() {
-  gLevel1->initialise();
+  gRoom->initialise();
   gCamera.offset = {
       .x = SCREEN_WIDTH / 2.0f,
       .y = SCREEN_HEIGHT / 2.0f,
   };
   gCamera.rotation = 0.0f;
   gCamera.zoom = SCREEN_SCALE * 2.0f;
-  gCamera.target = gLevel1->mPlayer.mPosition;
-  gCurrentScene = gLevel1.get();
+  gCamera.target = gRoom->mPlayer.mPosition;
+  gCurrentScene = gRoom.get();
 }
 
 void triggerLose() {
@@ -135,15 +89,8 @@ void reset() {
   gGameState.lives = 3;
   gMainMenu = std::make_unique<MainMenu>();
   gMainMenu->initialise();
-  gLevel1->initialise();
-  gLevel2->initialise();
-  gLevel3->initialise();
-  gLevel4->mProjectileSpawnInterval = 3.0f;
-  gLevel4->initialise();
-  gWinLevel->initialise();
+  gRoom->initialise();
   gCurrentScene = gMainMenu.get();
-
-  gWinLevel->mGoal->mSprite = std::make_unique<FloatingSprite>(&gFileTexture);
 
   resetMenuCamera();
 
@@ -167,8 +114,6 @@ void init() {
   SetSoundVolume(gErrorSound, 0.33f);
   SetSoundVolume(gShutdownSound, 0.33f);
 
-  gTilesetTexture = LoadTexture("assets/sprites/tileset.png");
-  gTileSet = std::make_unique<TileSet>(&gTilesetTexture, 14, 3);
   gPlayerIdleTexture = LoadTexture("assets/sprites/player-idle.png");
   gPlayerRunTexture = LoadTexture("assets/sprites/player-run.png");
   gCatAtlas = std::make_unique<PlayerAtlas>(
@@ -184,11 +129,7 @@ void init() {
   gLoseTexture = LoadTexture("assets/sprites/lose.png");
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
 
-  gLevel1->initialise();
-  gLevel2->initialise();
-  gLevel3->initialise();
-  gLevel4->initialise();
-  gWinLevel->initialise();
+  gRoom->initialise();
 
   reset();
 }
@@ -197,46 +138,6 @@ void processInput(float deltaTime) {
   if (WindowShouldClose()) {
     gAppStatus = TERMINATED;
     return;
-  }
-
-  if (IsKeyPressed(KEY_ONE)) {
-    gCamera.offset = {
-        .x = SCREEN_WIDTH / 2.0f,
-        .y = SCREEN_HEIGHT / 2.0f,
-    };
-    gCamera.zoom = SCREEN_SCALE * 2.0f;
-    gCamera.target = gLevel1->mPlayer.mPosition;
-    gCurrentScene = gLevel1.get();
-  }
-
-  if (IsKeyPressed(KEY_TWO)) {
-    gCamera.offset = {
-        .x = SCREEN_WIDTH / 2.0f,
-        .y = SCREEN_HEIGHT / 2.0f,
-    };
-    gCamera.zoom = SCREEN_SCALE * 2.0f;
-    gCamera.target = gLevel2->mPlayer.mPosition;
-    gCurrentScene = gLevel2.get();
-  }
-
-  if (IsKeyPressed(KEY_THREE)) {
-    gCamera.offset = {
-        .x = SCREEN_WIDTH / 2.0f,
-        .y = SCREEN_HEIGHT / 2.0f,
-    };
-    gCamera.zoom = SCREEN_SCALE * 2.0f;
-    gCamera.target = gLevel3->mPlayer.mPosition;
-    gCurrentScene = gLevel3.get();
-  }
-
-  if (IsKeyPressed(KEY_FOUR)) {
-    gCamera.offset = {
-        .x = SCREEN_WIDTH / 2.0f,
-        .y = SCREEN_HEIGHT / 2.0f,
-    };
-    gCamera.zoom = SCREEN_SCALE * 2.0f;
-    gCamera.target = gLevel4->mPlayer.mPosition;
-    gCurrentScene = gLevel4.get();
   }
 
   if (gCurrentScene) {
@@ -299,7 +200,7 @@ void shutdown() {
   gMainMenu.reset();
   gWinMenu.reset();
   gLoseMenu.reset();
-  gLevel1.reset();
+  gRoom.reset();
   UnloadTexture(gNumbersTexture);
   UnloadTexture(gLoseTexture);
   UnloadTexture(gWinTexture);
@@ -312,8 +213,6 @@ void shutdown() {
   gCatAtlas.reset();
   UnloadTexture(gPlayerRunTexture);
   UnloadTexture(gPlayerIdleTexture);
-  gTileSet.reset();
-  UnloadTexture(gTilesetTexture);
   UnloadSound(gShutdownSound);
   UnloadSound(gFolderSound);
   UnloadSound(gErrorSound);

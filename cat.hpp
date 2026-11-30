@@ -9,7 +9,6 @@
 #include "entity.hpp"
 #include "raylib.h"
 #include "scene.hpp"
-#include "tilemap.hpp"
 #include "variables.hpp"
 
 extern const int SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_SCALE;
@@ -274,129 +273,14 @@ struct PlayerAtlas : public Renderable {
   }
 };
 
-inline std::pair<bool, Vector2> checkTileProbes(
-    const TileMap& tileMap, Vector2 a, Vector2 b, Vector2 c
-) {
-  const std::array<Vector2, 3> probes = {{a, b, c}};
-  for (Vector2 p : probes) {
-    std::pair<bool, Vector2> hit = tileMap.isSolidTileAt(p);
-    if (hit.first) return hit;
-  }
-  return std::pair<bool, Vector2>{false, {.x = 0.0f, .y = 0.0f}};
-}
+struct Platform {
+  Vector2 mPosition;
+  RectangleHitbox mHitbox;
 
-inline void resolveTileCollisionY(
-    Vector2& position,
-    Vector2& velocity,
-    bool& isGrounded,
-    const RectangleHitbox* hitbox,
-    const TileMap& tileMap
-) {
-  const float halfW = hitbox ? hitbox->mDim.x / 2.0f : 0.0f;
-  const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 0.0f;
-  const float probeHalfW = halfW > 1.0f ? halfW - 1.0f : halfW;
-  const Vector2 offset =
-      hitbox ? hitbox->mOffset : Vector2{.x = 0.0f, .y = 0.0f};
-  const Vector2 center = {
-      .x = position.x + offset.x, .y = position.y + offset.y
-  };
-
-  const Vector2 topCentreProbe = {.x = center.x, .y = center.y - halfH};
-  const Vector2 topLeftProbe = {
-      .x = center.x - probeHalfW, .y = center.y - halfH
-  };
-  const Vector2 topRightProbe = {
-      .x = center.x + probeHalfW, .y = center.y - halfH
-  };
-
-  const Vector2 bottomCentreProbe = {.x = center.x, .y = center.y + halfH};
-  const Vector2 bottomLeftProbe = {
-      .x = center.x - probeHalfW, .y = center.y + halfH
-  };
-  const Vector2 bottomRightProbe = {
-      .x = center.x + probeHalfW, .y = center.y + halfH
-  };
-
-  // collision above, jumping upward
-  if (velocity.y < 0.0f) {
-    std::pair<bool, Vector2> top =
-        checkTileProbes(tileMap, topCentreProbe, topLeftProbe, topRightProbe);
-    if (top.first && top.second.x < tileMap.mTileSize * 0.4f) {
-      position.y += top.second.y * 1.01f;
-      velocity.y = 0.0f;
-    }
-  }
-
-  // collision below, falling downward
-  if (velocity.y > 0.0f) {
-    std::pair<bool, Vector2> bottom = checkTileProbes(
-        tileMap, bottomCentreProbe, bottomLeftProbe, bottomRightProbe
-    );
-    if (bottom.first) {
-      position.y -= bottom.second.y;
-      velocity.y = 0.0f;
-      isGrounded = true;
-    }
-  }
-}
-
-inline bool resolveTileCollisionX(
-    Vector2& position,
-    Vector2& velocity,
-    const RectangleHitbox* hitbox,
-    const TileMap& tileMap
-) {
-  const float halfW = hitbox ? hitbox->mDim.x / 2.0f : 0.0f;
-  const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 0.0f;
-  const float probeHalfH = halfH > 1.0f ? halfH - 1.0f : halfH;
-  const Vector2 offset =
-      hitbox ? hitbox->mOffset : Vector2{.x = 0.0f, .y = 0.0f};
-  const Vector2 center = {
-      .x = position.x + offset.x, .y = position.y + offset.y
-  };
-
-  const Vector2 leftCentreProbe = {.x = center.x - halfW, .y = center.y};
-  const Vector2 leftTopProbe = {
-      .x = center.x - halfW, .y = center.y - probeHalfH
-  };
-  const Vector2 leftBottomProbe = {
-      .x = center.x - halfW, .y = center.y + probeHalfH
-  };
-
-  const Vector2 rightCentreProbe = {.x = center.x + halfW, .y = center.y};
-  const Vector2 rightTopProbe = {
-      .x = center.x + halfW, .y = center.y - probeHalfH
-  };
-  const Vector2 rightBottomProbe = {
-      .x = center.x + halfW, .y = center.y + probeHalfH
-  };
-
-  // collision on right, moving right
-  if (velocity.x > 0.0f) {
-    std::pair<bool, Vector2> right = checkTileProbes(
-        tileMap, rightCentreProbe, rightTopProbe, rightBottomProbe
-    );
-    if (right.first) {
-      position.x -= right.second.x * 1.01f;
-      velocity.x = 0.0f;
-      return true;
-    }
-  }
-
-  // collision on left, moving left
-  if (velocity.x < 0.0f) {
-    std::pair<bool, Vector2> left = checkTileProbes(
-        tileMap, leftCentreProbe, leftTopProbe, leftBottomProbe
-    );
-    if (left.first) {
-      position.x += left.second.x * 1.01f;
-      velocity.x = 0.0f;
-      return true;
-    }
-  }
-
-  return false;
-}
+  Platform(Vector2 position, Vector2 dim) :
+      mPosition(position),
+      mHitbox(dim) {}
+};
 
 struct Player : public Entity {
   PlayerAtlas* mPlayerAtlas = nullptr;
@@ -444,25 +328,68 @@ struct Player : public Entity {
     }
   }
 
-  void checkCollisionY(const TileMap& tileMap) {
-    resolveTileCollisionY(
-        mPosition, mVelocity, mIsGrounded, getHitbox(), tileMap
-    );
+  void checkCollisionY(const std::vector<Platform>& platforms) {
+    const RectangleHitbox* playerHitbox = getHitbox();
+    if (!playerHitbox) return;
+    const float halfH = playerHitbox->mDim.y / 2.0f;
+
+    for (const Platform& platform : platforms) {
+      if (playerHitbox->isColliding(
+              mPosition, platform.mHitbox, platform.mPosition
+          )) {
+        if (mVelocity.y > 0.0f) {
+          const float platformTop = platform.mPosition.y +
+                                    platform.mHitbox.mOffset.y -
+                                    platform.mHitbox.mDim.y / 2.0f;
+          mPosition.y = platformTop - playerHitbox->mOffset.y - halfH;
+          mVelocity.y = 0.0f;
+          mIsGrounded = true;
+        } else if (mVelocity.y < 0.0f) {
+          const float platformBottom = platform.mPosition.y +
+                                       platform.mHitbox.mOffset.y +
+                                       platform.mHitbox.mDim.y / 2.0f;
+          mPosition.y = platformBottom - playerHitbox->mOffset.y + halfH;
+          mVelocity.y = 0.0f;
+        }
+      }
+    }
   }
 
-  void checkCollisionX(const TileMap& tileMap) {
-    resolveTileCollisionX(mPosition, mVelocity, getHitbox(), tileMap);
+  void checkCollisionX(const std::vector<Platform>& platforms) {
+    const RectangleHitbox* playerHitbox = getHitbox();
+    if (!playerHitbox) return;
+    const float halfW = playerHitbox->mDim.x / 2.0f;
+
+    for (const Platform& platform : platforms) {
+      if (playerHitbox->isColliding(
+              mPosition, platform.mHitbox, platform.mPosition
+          )) {
+        if (mVelocity.x > 0.0f) {
+          const float platformLeft = platform.mPosition.x +
+                                     platform.mHitbox.mOffset.x -
+                                     platform.mHitbox.mDim.x / 2.0f;
+          mPosition.x = platformLeft - playerHitbox->mOffset.x - halfW;
+          mVelocity.x = 0.0f;
+        } else if (mVelocity.x < 0.0f) {
+          const float platformRight = platform.mPosition.x +
+                                      platform.mHitbox.mOffset.x +
+                                      platform.mHitbox.mDim.x / 2.0f;
+          mPosition.x = platformRight - playerHitbox->mOffset.x + halfW;
+          mVelocity.x = 0.0f;
+        }
+      }
+    }
   }
 
-  void update(float deltaTime, const TileMap& tileMap) {
+  void update(float deltaTime, const std::vector<Platform>& platforms) {
     mIsGrounded = false;
     mVelocity.y += mGravity * deltaTime;
 
     mPosition.y += mVelocity.y * deltaTime;
-    checkCollisionY(tileMap);
+    checkCollisionY(platforms);
 
     mPosition.x += mVelocity.x * deltaTime;
-    checkCollisionX(tileMap);
+    checkCollisionX(platforms);
   }
 
   void updateAnimationState() const {
@@ -477,7 +404,6 @@ struct Player : public Entity {
   }
 };
 
-extern std::unique_ptr<TileSet> gTileSet;
 extern std::unique_ptr<PlayerAtlas> gCatAtlas;
 
 extern Scene* gCurrentScene;
@@ -513,29 +439,19 @@ struct Goal : public Entity {
 };
 
 struct GameLevel : Scene {
-  TileMap mTileMap;
+  std::vector<Platform> mPlatforms;
   Player mPlayer;
-  Vector2 mSpawnTile;
-  Vector2 mGoalTile;
-  Scene* mNextScene;
-  const Texture2D* mGoalTexture;
-  std::unique_ptr<Goal> mGoal;
+  Vector2 mSpawnPosition;
+  float mFallBoundary;
 
   GameLevel(
-      std::vector<unsigned int> tiles,
-      int width,
-      int height,
-      float tileSize,
-      Vector2 spawnTile,
-      Vector2 goalTile,
-      Scene* nextScene = nullptr,
-      const Texture2D* goalTexture = &gFolderTexture
+      std::vector<Platform> platforms,
+      Vector2 spawnPosition,
+      float fallBoundary = 400.0f
   ) :
-      mTileMap(width, height, std::move(tiles), gTileSet.get(), tileSize),
-      mSpawnTile(spawnTile),
-      mGoalTile(goalTile),
-      mNextScene(nextScene),
-      mGoalTexture(goalTexture) {
+      mPlatforms(std::move(platforms)),
+      mSpawnPosition(spawnPosition),
+      mFallBoundary(fallBoundary) {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
@@ -546,66 +462,37 @@ struct GameLevel : Scene {
       triggerLose();
       return true;
     }
-    mPlayer.mPosition = {
-        .x = mTileMap.mLeftBoundary + mSpawnTile.x * mTileMap.mTileSize,
-        .y = mTileMap.mTopBoundary + mSpawnTile.y * mTileMap.mTileSize,
-    };
+    mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
     mPlayer.mIsGrounded = false;
     return false;
   }
 
   void initialise() override {
-    mTileMap.mTileSet = gTileSet.get();
     mPlayer.mPlayerAtlas = gCatAtlas.get();
-    mPlayer.mPosition = {
-        .x = mTileMap.mLeftBoundary + mSpawnTile.x * mTileMap.mTileSize,
-        .y = mTileMap.mTopBoundary + mSpawnTile.y * mTileMap.mTileSize,
-    };
+    mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
     mPlayer.mIsGrounded = false;
-    mGoal = std::make_unique<Goal>(
-        Vector2{
-            .x = mTileMap.mLeftBoundary + mGoalTile.x * mTileMap.mTileSize,
-            .y = mTileMap.mTopBoundary + mGoalTile.y * mTileMap.mTileSize,
-        },
-        mNextScene,
-        std::make_unique<FloatingSprite>(mGoalTexture),
-        std::make_unique<RectangleHitbox>(
-            Vector2{.x = 16.0f, .y = 16.0f}, Vector2{.x = 8.0f, .y = 8.0f}, GOAL
-        )
-    );
   }
 
   void processInput(float /*deltaTime*/) override { mPlayer.processInput(); }
 
   void update(float deltaTime) override {
-    mPlayer.update(deltaTime, mTileMap);
-    if (mPlayer.mPosition.y >
-        mTileMap.mBottomBoundary + 5.0f * mTileMap.mTileSize) {
+    mPlayer.update(deltaTime, mPlatforms);
+    if (mPlayer.mPosition.y > mFallBoundary) {
       if (respawnOrLose()) return;
     }
     mPlayer.updateAnimationState();
-    if (mPlayer.mPlayerAtlas != nullptr) {
+    if (mPlayer.mPlayerAtlas) {
       mPlayer.mPlayerAtlas->tick(deltaTime);
-    }
-    if (mGoal != nullptr) {
-      mGoal->tick(deltaTime);
-      if (mGoal->isCollidingWith(mPlayer)) {
-        mGoal->trigger();
-      }
     }
   }
 
   void render() override {
-    ClearBackground(CREAM_WHITE);
-    mTileMap.render();
-    if (mGoal) {
-      mGoal->render(0.0);
-    }
+    ClearBackground(mBackgroundColor);
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
     if (mPlayer.mPlayerAtlas) {
-      const float halfH = hitbox != nullptr ? hitbox->mDim.y / 2.0f : 7.0f;
+      const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 7.0f;
       mPlayer.mPlayerAtlas->render(
           {.x = mPlayer.mPosition.x - 16.0f,
            .y = mPlayer.mPosition.y + halfH - 32.0f},
@@ -613,8 +500,11 @@ struct GameLevel : Scene {
       );
     }
 #ifdef DEBUG
-    if (mPlayer.mHitbox != nullptr) {
+    if (mPlayer.mHitbox) {
       mPlayer.mHitbox->render(mPlayer.mPosition);
+    }
+    for (const Platform& platform : mPlatforms) {
+      platform.mHitbox.render(platform.mPosition);
     }
 #endif
   }

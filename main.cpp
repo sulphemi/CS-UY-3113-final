@@ -82,7 +82,7 @@ std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
 
 std::unique_ptr<GameLevel> gRoom3 = std::make_unique<GameLevel>(
     std::vector<Platform>{
-        Platform({.x = 0.0f, .y = 100.0f}, {.x = 1200.0f, .y = 32.0f}),
+        Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
     },
     Vector2{.x = 0.0f, .y = 65.0f},
     400.0f,
@@ -90,9 +90,9 @@ std::unique_ptr<GameLevel> gRoom3 = std::make_unique<GameLevel>(
     [](GameLevel& /*level*/) { switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME); }
 );
 
-std::unique_ptr<GameLevel> gRoom2 = std::make_unique<TimedGameLevel>(
+std::unique_ptr<GameLevel> gRoom2 = std::make_unique<Room2Level>(
     std::vector<Platform>{
-        Platform({.x = 0.0f, .y = 100.0f}, {.x = 1200.0f, .y = 32.0f}),
+        Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f})
     },
     Vector2{.x = 0.0f, .y = 65.0f},
     ROOM2_DURATION,
@@ -115,6 +115,7 @@ Scene* gCurrentScene = nullptr;
 Dialogue gDialogue;
 TransitionShader gFadeShader;
 TransitionShader gExplodeShader;
+AuraShader gAuraShader;
 RoomTransition gTransition;
 
 Texture2D gPlayerIdleTexture;
@@ -277,6 +278,7 @@ void init() {
 
   gFadeShader.load("shaders/fade.glsl");
   gExplodeShader.load("shaders/explode.glsl");
+  gAuraShader.load("shaders/aura.glsl");
 
   gRoom->initialise();
 
@@ -386,6 +388,7 @@ void shutdown() {
   gRoom2.reset();
   gRoom3.reset();
   gRoom.reset();
+  gAuraShader.unload();
   gExplodeShader.unload();
   gFadeShader.unload();
   UnloadTexture(gRoom1BgTexture);

@@ -338,6 +338,7 @@ struct PhysicsEntity : public Entity {
 
   Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
   float mKnockbackVelocityX = 0.0f;
+  float mExternalVelocityX = 0.0f;
   bool mIsGrounded = false;
   float mGravity = 540.0f;
   int mHp = 1;
@@ -384,23 +385,27 @@ struct PhysicsEntity : public Entity {
     const RectangleHitbox* hitbox = getHitbox();
     if (!hitbox) return;
     const float halfW = hitbox->mDim.x / 2.0f;
+    const float totalVelX =
+        mVelocity.x + mKnockbackVelocityX + mExternalVelocityX;
 
     for (const Platform& platform : platforms) {
       if (hitbox->isColliding(
               mPosition, platform.mHitbox, platform.mPosition
           )) {
-        if (mVelocity.x > 0.0f) {
+        if (totalVelX > 0.0f) {
           const float platformLeft = platform.mPosition.x +
                                      platform.mHitbox.mOffset.x -
                                      platform.mHitbox.mDim.x / 2.0f;
           mPosition.x = platformLeft - hitbox->mOffset.x - halfW;
-          mVelocity.x = 0.0f;
-        } else if (mVelocity.x < 0.0f) {
+          if (mVelocity.x > 0.0f) mVelocity.x = 0.0f;
+          if (mKnockbackVelocityX > 0.0f) mKnockbackVelocityX = 0.0f;
+        } else if (totalVelX < 0.0f) {
           const float platformRight = platform.mPosition.x +
                                       platform.mHitbox.mOffset.x +
                                       platform.mHitbox.mDim.x / 2.0f;
           mPosition.x = platformRight - hitbox->mOffset.x + halfW;
-          mVelocity.x = 0.0f;
+          if (mVelocity.x < 0.0f) mVelocity.x = 0.0f;
+          if (mKnockbackVelocityX < 0.0f) mKnockbackVelocityX = 0.0f;
         }
       }
     }
@@ -415,7 +420,8 @@ struct PhysicsEntity : public Entity {
     mPosition.y += mVelocity.y * deltaTime;
     checkCollisionY(platforms);
 
-    mPosition.x += (mVelocity.x + mKnockbackVelocityX) * deltaTime;
+    mPosition.x +=
+        (mVelocity.x + mKnockbackVelocityX + mExternalVelocityX) * deltaTime;
     checkCollisionX(platforms);
 
     if (mKnockbackVelocityX > 0.0f) {
@@ -434,6 +440,7 @@ struct Player : public PhysicsEntity {
   PlayerAtlas* mPlayerAtlas = nullptr;
   bool mFacingRight = true;
   bool mIsSlowWalking = false;
+  bool mForceSlowWalk = false;
   bool mInvunerable = false;
   bool mInTrigger = false;
 
@@ -525,6 +532,10 @@ struct Player : public PhysicsEntity {
       moveDir += 1.0f;
       mFacingRight = true;
     }
+    if (mForceSlowWalk) {
+      mIsSlowWalking = true;
+    }
+
     const float speed = mIsSlowWalking ? mSlowWalkSpeed : mMoveSpeed;
     mVelocity.x = moveDir * speed;
 
@@ -544,7 +555,7 @@ struct Player : public PhysicsEntity {
     }
 
     // TODO: temporary, remove later
-    if (IsKeyPressed(KEY_SPACE)) {
+    if (!mForceSlowWalk && IsKeyPressed(KEY_SPACE)) {
       mIsSlowWalking = !mIsSlowWalking;
     }
   }
@@ -1108,6 +1119,66 @@ struct TransitionShader {
 extern TransitionShader gFadeShader;
 extern TransitionShader gExplodeShader;
 
+struct AuraShader {
+  Shader mShader = {};
+  int mCenterLoc = -1;
+  int mAspectLoc = -1;
+  int mTimeLoc = -1;
+  int mStartupLoc = -1;
+  int mScaleLoc = -1;
+  bool mLoaded = false;
+
+  void load(const char* fragmentPath) {
+    mShader = LoadShader(nullptr, fragmentPath);
+    mCenterLoc = GetShaderLocation(mShader, "u_center");
+    mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+    mTimeLoc = GetShaderLocation(mShader, "u_time");
+    mStartupLoc = GetShaderLocation(mShader, "u_startup");
+    mScaleLoc = GetShaderLocation(mShader, "u_scale");
+    mLoaded = true;
+  }
+
+  void unload() {
+    if (mLoaded) {
+      UnloadShader(mShader);
+      mLoaded = false;
+    }
+  }
+
+  void begin(
+      Vector2 center, float aspect, float time, float startup, float scale
+  ) const {
+    if (!mLoaded) return;
+
+    const float centerVec[2] = {center.x, center.y};
+    if (mCenterLoc >= 0) {
+      SetShaderValue(mShader, mCenterLoc, centerVec, SHADER_UNIFORM_VEC2);
+    }
+    if (mAspectLoc >= 0) {
+      SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+    }
+    if (mTimeLoc >= 0) {
+      SetShaderValue(mShader, mTimeLoc, &time, SHADER_UNIFORM_FLOAT);
+    }
+    if (mStartupLoc >= 0) {
+      SetShaderValue(mShader, mStartupLoc, &startup, SHADER_UNIFORM_FLOAT);
+    }
+    if (mScaleLoc >= 0) {
+      SetShaderValue(mShader, mScaleLoc, &scale, SHADER_UNIFORM_FLOAT);
+    }
+    BeginShaderMode(mShader);
+  }
+
+  void end() const {
+    if (mLoaded) {
+      EndShaderMode();
+    }
+  }
+};
+
+extern AuraShader gAuraShader;
+extern Texture2D gBossIdleTexture;
+
 struct TransitionOptions {
   const TransitionShader* mOutShader = &gFadeShader;
   const TransitionShader* mInShader = &gFadeShader;
@@ -1349,7 +1420,10 @@ struct GameLevel : Scene {
     mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
     mPlayer.mKnockbackVelocityX = 0.0f;
+    mPlayer.mExternalVelocityX = 0.0f;
     mPlayer.mIsGrounded = false;
+    mPlayer.mIsSlowWalking = false;
+    mPlayer.mForceSlowWalk = false;
     mPlayer.mInTrigger = false;
     mPlayer.mAttackTimer = 0.0f;
     mPlayer.mAttackCooldown = 0.0f;
@@ -1501,8 +1575,7 @@ struct GameLevel : Scene {
     gDialogue.mJustClosed = false;
   }
 
-  void render() override {
-    ClearBackground(mBackgroundColor);
+  virtual void renderBackground() const {
     if (mBgTexture) {
       DrawTexturePro(
           *mBgTexture,
@@ -1523,6 +1596,13 @@ struct GameLevel : Scene {
           WHITE
       );
     }
+  }
+
+  virtual void renderRoomExtras() const {}
+
+  void render() override {
+    ClearBackground(mBackgroundColor);
+    renderBackground();
     for (const Platform& platform : mPlatforms) {
       drawRectangle(
           {.x = platform.mPosition.x + platform.mHitbox.mOffset.x +
@@ -1539,6 +1619,7 @@ struct GameLevel : Scene {
     for (const std::unique_ptr<Interactable>& interactable : mInteractables) {
       interactable->render(0.0);
     }
+    renderRoomExtras();
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
     if (mPlayer.mPlayerAtlas) {
       const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 7.0f;
@@ -1640,6 +1721,142 @@ struct TimedGameLevel : public GameLevel {
     GameLevel::updateTransition(deltaTime);
     // keep timer synced with bgm while fading into this room
     tickTimer(deltaTime);
+  }
+};
+
+struct Room2Level : public TimedGameLevel {
+  enum Phase : unsigned char { PHASE_1, PHASE_2 };
+
+  static constexpr float PHASE_2_START_TIME = 31.0f;
+  static constexpr float AURA_MAX_STARTUP = 3.2f;
+  static constexpr float AURA_STARTUP_SPEED = 2.4f;
+  static constexpr float AURA_MAX_DIST = 320.0f;
+  static constexpr float AURA_MAX_PUSH = 65.0f;
+  static constexpr float AURA_MIN_PUSH = 15.0f;
+
+  Phase mPhase = PHASE_1;
+  Vector2 mBossPosition = {.x = 0.0f, .y = 60.0f};
+  std::unique_ptr<AnimatedSprite> mBossIdleSprite;
+  float mAuraTime = 0.0f;
+  float mAuraStartup = -0.15f;
+
+  using TimedGameLevel::TimedGameLevel;
+
+  void initialise() override {
+    TimedGameLevel::initialise();
+    mPhase = PHASE_1;
+    mAuraTime = 0.0f;
+    mAuraStartup = -0.15f;
+    mBossIdleSprite = std::make_unique<AnimatedSprite>(
+        &gBossIdleTexture,
+        BossAtlas::IDLE_FRAMES,
+        12.0,
+        true,
+        Vector2{.x = 0.0f, .y = 32.0f}
+    );
+  }
+
+  void enterPhase2() {
+    mPhase = PHASE_2;
+    mAuraTime = 0.0f;
+    mAuraStartup = -0.15f;
+    mPlayer.mForceSlowWalk = true;
+    mPlayer.mIsSlowWalking = true;
+    if (mBossIdleSprite) {
+      mBossIdleSprite->mCurrentFrame = 0;
+      mBossIdleSprite->mElapsedTime = 0.0;
+    }
+  }
+
+  void updatePhase2Effects(float deltaTime) {
+    mAuraTime += deltaTime;
+    if (mAuraStartup < AURA_MAX_STARTUP) {
+      mAuraStartup = std::fmin(
+          AURA_MAX_STARTUP, mAuraStartup + deltaTime * AURA_STARTUP_SPEED
+      );
+    }
+    if (mBossIdleSprite) {
+      mBossIdleSprite->tick(deltaTime);
+    }
+  }
+
+  void applyAuraPush() {
+    const float dx = mPlayer.mPosition.x - mBossPosition.x;
+    const float dist = std::fabs(dx);
+    const float pushDir = (dist > 0.001f)
+                              ? (dx > 0.0f ? 1.0f : -1.0f)
+                              : (mPlayer.mFacingRight ? -1.0f : 1.0f);
+    const float t = clamp(dist / AURA_MAX_DIST, 0.0f, 1.0f);
+    const float pushSpeed = AURA_MAX_PUSH + (AURA_MIN_PUSH - AURA_MAX_PUSH) * t;
+    mPlayer.mExternalVelocityX = pushDir * pushSpeed;
+  }
+
+  void update(float deltaTime) override {
+    if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
+      enterPhase2();
+    }
+
+    if (mPhase == PHASE_2) {
+      mPlayer.mForceSlowWalk = true;
+      mPlayer.mIsSlowWalking = true;
+      applyAuraPush();
+    } else {
+      mPlayer.mExternalVelocityX = 0.0f;
+    }
+
+    TimedGameLevel::update(deltaTime);
+
+    if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
+      enterPhase2();
+    }
+
+    if (mPhase == PHASE_2) {
+      updatePhase2Effects(deltaTime);
+    }
+  }
+
+  void updateTransition(float deltaTime) override {
+    TimedGameLevel::updateTransition(deltaTime);
+    if (mPhase == PHASE_2) {
+      updatePhase2Effects(deltaTime);
+    }
+  }
+
+  void renderBackground() const override {
+    if (mPhase == PHASE_2 && mBgTexture) {
+      const float bgW = static_cast<float>(mBgTexture->width);
+      const float bgH = static_cast<float>(mBgTexture->height);
+      const Vector2 auraOrigin = {
+          .x = mBossPosition.x, .y = mBossPosition.y + 8.0f
+      };
+      const Vector2 center = {
+          .x = (auraOrigin.x + bgW / 2.0f) / bgW,
+          .y = (auraOrigin.y + bgH / 2.0f) / bgH,
+      };
+      const float aspect = bgW / bgH;
+      const float viewH =
+          (gCamera.zoom > 0.0f)
+              ? (static_cast<float>(SCREEN_HEIGHT) / gCamera.zoom)
+              : bgH;
+      const float scale = bgH / viewH;
+
+      gAuraShader.begin(center, aspect, mAuraTime, mAuraStartup, scale);
+      GameLevel::renderBackground();
+      gAuraShader.end();
+      return;
+    }
+    GameLevel::renderBackground();
+  }
+
+  void renderRoomExtras() const override {
+    if (mPhase == PHASE_2 && mBossIdleSprite) {
+      const bool facingRight = mPlayer.mPosition.x >= mBossPosition.x;
+      mBossIdleSprite->render(
+          {.x = mBossPosition.x - 48.0f, .y = mBossPosition.y - 24.0f},
+          {.x = 1.0f, .y = 1.0f},
+          !facingRight
+      );
+    }
   }
 };
 

@@ -42,10 +42,32 @@ struct Renderable {
   virtual void tick(double deltaTime);
 };
 
+struct Entity;
+
+struct Attack : public RectangleHitbox {
+  std::vector<const Entity*> mHitEntities;
+
+  Attack(
+      Vector2 dim,
+      Vector2 offset = {.x = 0.0f, .y = 0.0f},
+      HitboxType type = HitboxType::PLAYER_ATTACK
+  ) :
+      RectangleHitbox(dim, offset, type) {}
+
+  bool hasHit(const Entity* entity) const {
+    for (const Entity* hit : mHitEntities) {
+      if (hit == entity) return true;
+    }
+    return false;
+  }
+
+  void markHit(const Entity* entity) { mHitEntities.push_back(entity); }
+};
+
 struct Entity {
   std::unique_ptr<Renderable> mSprite;
   std::unique_ptr<Hitbox> mHitbox;
-  std::vector<std::unique_ptr<Hitbox>> mAttacks;
+  std::vector<Attack> mAttacks;
   Vector2 mPosition;
   Vector2 mScale;
 

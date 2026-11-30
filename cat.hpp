@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <print>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -498,13 +499,11 @@ struct Player : public PhysicsEntity {
         if (!mAttackHitboxSpawned && frame >= 3) {
           mAttackHitboxSpawned = true;
           mAttacks.clear();
-          mAttacks.push_back(
-              std::make_unique<RectangleHitbox>(
-                  Vector2{.x = 36.0f, .y = 20.0f},
-                  Vector2{.x = mFacingRight ? 20.0f : -6.0f, .y = 6.0f},
-                  HitboxType::PLAYER_ATTACK
-              )
-          );
+          mAttacks.push_back(Attack(
+              Vector2{.x = 36.0f, .y = 20.0f},
+              Vector2{.x = mFacingRight ? 20.0f : -6.0f, .y = 6.0f},
+              HitboxType::PLAYER_ATTACK
+          ));
         }
         if (frame > 6 || mAttackTimer <= 0.0f) {
           mAttacks.clear();
@@ -726,7 +725,7 @@ struct Goal : public Entity {
 struct GameLevel : Scene {
   std::vector<Platform> mPlatforms;
   Player mPlayer;
-  std::unique_ptr<Boss1> mBoss;
+  std::vector<std::unique_ptr<PhysicsEntity>> mEnemies;
   Vector2 mSpawnPosition;
   float mFallBoundary;
 
@@ -759,7 +758,10 @@ struct GameLevel : Scene {
     mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
     mPlayer.mIsGrounded = false;
-    mBoss = std::make_unique<Boss1>(Vector2{.x = 150.0f, .y = 60.0f});
+    mEnemies.clear();
+    mEnemies.push_back(
+        std::make_unique<Boss1>(Vector2{.x = 150.0f, .y = 60.0f})
+    );
   }
 
   void processInput(float /*deltaTime*/) override { mPlayer.processInput(); }
@@ -773,16 +775,29 @@ struct GameLevel : Scene {
     if (mPlayer.mPlayerAtlas) {
       mPlayer.mPlayerAtlas->tick(deltaTime);
     }
-    if (mBoss) {
-      mBoss->updatePhysics(deltaTime, mPlatforms);
-      mBoss->tick(deltaTime);
+    for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+      enemy->updatePhysics(deltaTime, mPlatforms);
+      enemy->tick(deltaTime);
+    }
+    for (Attack& attack : mPlayer.mAttacks) {
+      for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+        if (!attack.hasHit(enemy.get()) && enemy->mHitbox &&
+            attack.isColliding(
+                mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
+            )) {
+          attack.markHit(enemy.get());
+#ifdef DEBUG
+          std::println("hit {}", static_cast<const void*>(enemy.get()));
+#endif
+        }
+      }
     }
   }
 
   void render() override {
     ClearBackground(mBackgroundColor);
-    if (mBoss) {
-      mBoss->render(0.0);
+    for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+      enemy->render(0.0);
     }
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
     if (mPlayer.mPlayerAtlas) {
@@ -797,8 +812,8 @@ struct GameLevel : Scene {
     if (mPlayer.mHitbox) {
       mPlayer.mHitbox->render(mPlayer.mPosition);
     }
-    for (const std::unique_ptr<Hitbox>& attack : mPlayer.mAttacks) {
-      attack->render(mPlayer.mPosition);
+    for (const Attack& attack : mPlayer.mAttacks) {
+      attack.render(mPlayer.mPosition);
     }
     for (const Platform& platform : mPlatforms) {
       platform.mHitbox.render(platform.mPosition);

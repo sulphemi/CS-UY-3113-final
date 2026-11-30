@@ -703,6 +703,7 @@ struct Boss1 : public PhysicsEntity {
   float mStateTimer = 0.0f;
   float mTelegraphTimer = 0.0f;
   bool mDashTeleported = false;
+  bool mAttackHitboxSpawned = false;
 
   Boss1(Vector2 position = {.x = 150.0f, .y = 60.0f}) :
       PhysicsEntity(
@@ -721,10 +722,14 @@ struct Boss1 : public PhysicsEntity {
   void enterIdle() {
     mBehaviorState = BEHAVIOR_IDLE;
     mStateTimer = randf(IDLE_MIN_DURATION, IDLE_MAX_DURATION);
+    mAttackHitboxSpawned = false;
+    mAttacks.clear();
   }
 
   void startRandomAttack() {
     mTelegraphTimer = ATTACK_TELEGRAPH_DURATION;
+    mAttackHitboxSpawned = false;
+    mAttacks.clear();
     if (randi(0, 1) == 0) {
       mBehaviorState = BEHAVIOR_SLASH;
       mStateTimer = ATTACK1_DURATION;
@@ -796,12 +801,49 @@ struct Boss1 : public PhysicsEntity {
         }
         break;
       }
-      case BEHAVIOR_SLASH:
-      case BEHAVIOR_DOUBLE_SLASH_2: {
+      case BEHAVIOR_SLASH: {
         mVelocity.x = 0.0f;
         if (mTelegraphTimer > 0.0f) {
           mTelegraphTimer -= deltaTime;
           break;
+        }
+        if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK1]) {
+          const int frame = mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame;
+          if (!mAttackHitboxSpawned && frame >= 3) {
+            mAttackHitboxSpawned = true;
+            mAttacks.clear();
+            mAttacks.emplace_back(
+                Vector2{.x = 44.0f, .y = 28.0f},
+                Vector2{.x = mFacingRight ? 18.0f : -22.0f, .y = 6.0f},
+                HitboxType::ENEMY_ATTACK
+            );
+          }
+          if (frame > 5) {
+            mAttacks.clear();
+          }
+        }
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          enterIdle();
+        }
+        break;
+      }
+      case BEHAVIOR_DOUBLE_SLASH_2: {
+        mVelocity.x = 0.0f;
+        if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK2]) {
+          const int frame = mBossAtlas->mSprites[BOSS_ATTACK2]->mCurrentFrame;
+          if (!mAttackHitboxSpawned && frame >= 3) {
+            mAttackHitboxSpawned = true;
+            mAttacks.clear();
+            mAttacks.emplace_back(
+                Vector2{.x = 50.0f, .y = 28.0f},
+                Vector2{.x = mFacingRight ? 12.0f : -16.0f, .y = 6.0f},
+                HitboxType::ENEMY_ATTACK
+            );
+          }
+          if (frame > 5) {
+            mAttacks.clear();
+          }
         }
         mStateTimer -= deltaTime;
         if (mStateTimer <= 0.0f) {
@@ -815,10 +857,27 @@ struct Boss1 : public PhysicsEntity {
           mTelegraphTimer -= deltaTime;
           break;
         }
+        if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK3]) {
+          const int frame = mBossAtlas->mSprites[BOSS_ATTACK3]->mCurrentFrame;
+          if (!mAttackHitboxSpawned && frame >= 2) {
+            mAttackHitboxSpawned = true;
+            mAttacks.clear();
+            mAttacks.emplace_back(
+                Vector2{.x = 40.0f, .y = 28.0f},
+                Vector2{.x = mFacingRight ? 18.0f : -22.0f, .y = 6.0f},
+                HitboxType::ENEMY_ATTACK
+            );
+          }
+          if (frame > 4) {
+            mAttacks.clear();
+          }
+        }
         mStateTimer -= deltaTime;
         if (mStateTimer <= 0.0f) {
           mBehaviorState = BEHAVIOR_DOUBLE_SLASH_2;
           mStateTimer = ATTACK2_DURATION;
+          mAttackHitboxSpawned = false;
+          mAttacks.clear();
           if (mBossAtlas) mBossAtlas->setState(BOSS_ATTACK2, mFacingRight);
         }
         break;
@@ -843,6 +902,9 @@ struct Boss1 : public PhysicsEntity {
 #ifdef DEBUG
     if (mHitbox) {
       mHitbox->render(mPosition);
+    }
+    for (const Attack& attack : mAttacks) {
+      attack.render(mPosition);
     }
 #endif
   }
@@ -938,6 +1000,21 @@ struct GameLevel : Scene {
       enemy->updateBehavior(deltaTime, mPlayer.mPosition);
       enemy->updatePhysics(deltaTime, mPlatforms);
       enemy->tick(deltaTime);
+      for (Attack& attack : enemy->mAttacks) {
+        if (!mPlayer.mInvunerable && !attack.hasHit(&mPlayer) &&
+            mPlayer.mHitbox &&
+            attack.isColliding(
+                enemy->mPosition, *mPlayer.mHitbox, mPlayer.mPosition
+            )) {
+          attack.markHit(&mPlayer);
+          // TODO: deal damage
+          // gGameState.lives--;
+          if (gGameState.lives <= 0) {
+            triggerLose();
+            return;
+          }
+        }
+      }
     }
     for (Attack& attack : mPlayer.mAttacks) {
       for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {

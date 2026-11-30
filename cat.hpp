@@ -1572,6 +1572,77 @@ struct GameLevel : Scene {
   const Vector2* getCameraTarget() const override { return &mPlayer.mPosition; }
 };
 
+struct TimedGameLevel : public GameLevel {
+  Scene* mNextScene = nullptr;
+  float mDuration = 0.0f;
+  TransitionOptions mTransitionOptions = {};
+  float mElapsed = 0.0f;
+  bool mTransitionTriggered = false;
+
+  TimedGameLevel(
+      std::vector<Platform> platforms,
+      Vector2 spawnPosition,
+      float duration,
+      Scene* nextScene,
+      TransitionOptions transitionOptions = {},
+      float fallBoundary = 400.0f,
+      const Texture2D* bgTexture = nullptr,
+      std::function<void(GameLevel&)> onInit = nullptr
+  ) :
+      GameLevel(
+          std::move(platforms),
+          spawnPosition,
+          fallBoundary,
+          bgTexture,
+          std::move(onInit)
+      ),
+      mNextScene(nextScene),
+      mDuration(duration),
+      mTransitionOptions(transitionOptions) {}
+
+  void initialise() override {
+    GameLevel::initialise();
+    mElapsed = 0.0f;
+    mTransitionTriggered = false;
+  }
+
+  void triggerTransition() {
+    if (mTransitionTriggered || !mNextScene) return;
+    mTransitionTriggered = true;
+    gTransition.start(mNextScene, mTransitionOptions);
+  }
+
+  void tickTimer(float deltaTime) {
+    if (mTransitionTriggered) return;
+    mElapsed += deltaTime;
+    const float triggerTime = mDuration - mTransitionOptions.mOutDuration;
+    if (mElapsed >= triggerTime) {
+      triggerTransition();
+    }
+  }
+
+  void processInput(float deltaTime) override {
+    GameLevel::processInput(deltaTime);
+    // temporary debug feature, remove later
+    if (IsKeyPressed(KEY_END)) {
+      triggerTransition();
+    }
+  }
+
+  void update(float deltaTime) override {
+    GameLevel::update(deltaTime);
+    if (gCurrentScene == this && gAppStatus == RUNNING) {
+      tickTimer(deltaTime);
+    }
+  }
+
+  void updateTransition(float deltaTime) override {
+    GameLevel::updateTransition(deltaTime);
+    // keep timer synced with bgm while fading into this room
+    tickTimer(deltaTime);
+  }
+};
+
 extern AppStatus gAppStatus;
 extern Texture2D gMenuTexture;
 extern Texture2D gSelectPlayTexture;

@@ -43,6 +43,27 @@ std::unique_ptr<EndScreen> gLoseMenu =
 
 Texture2D gRoom1BgTexture;
 
+Music gBGM;
+Music gRoom2BGM;
+Music gRoom3BGM;
+Music* gCurrentBGM = nullptr;
+
+constexpr float BGM_VOLUME = 0.33f;
+constexpr float ROOM2_DURATION = 64.37f;
+constexpr float ROOM3_BGM_START_TIME = 58.174f;
+
+void switchBGM(Music* nextMusic, float seekSeconds = 0.0f) {
+  if (!nextMusic) return;
+  if (gCurrentBGM) {
+    SetMusicVolume(*gCurrentBGM, 0.0f);
+  }
+  gCurrentBGM = nextMusic;
+  SetMusicVolume(*gCurrentBGM, BGM_VOLUME);
+  PlayMusicStream(*gCurrentBGM);
+  SeekMusicStream(*gCurrentBGM, seekSeconds);
+  UpdateMusicStream(*gCurrentBGM);
+}
+
 std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
@@ -59,13 +80,33 @@ std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
     }
 );
 
-std::unique_ptr<GameLevel> gRoom2 = std::make_unique<GameLevel>(
+std::unique_ptr<GameLevel> gRoom3 = std::make_unique<GameLevel>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 1200.0f, .y = 32.0f}),
     },
     Vector2{.x = 0.0f, .y = 65.0f},
     400.0f,
-    &gRoom1BgTexture
+    &gRoom1BgTexture,
+    [](GameLevel& /*level*/) { switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME); }
+);
+
+std::unique_ptr<GameLevel> gRoom2 = std::make_unique<TimedGameLevel>(
+    std::vector<Platform>{
+        Platform({.x = 0.0f, .y = 100.0f}, {.x = 1200.0f, .y = 32.0f}),
+    },
+    Vector2{.x = 0.0f, .y = 65.0f},
+    ROOM2_DURATION,
+    gRoom3.get(),
+    TransitionOptions{
+        .mOutShader = &gFadeShader,
+        .mInShader = &gFadeShader,
+        .mOutDuration = 5.0f,
+        .mInDuration = 0.15f,
+        .mColor = WHITE,
+    },
+    400.0f,
+    &gRoom1BgTexture,
+    [](GameLevel& /*level*/) { switchBGM(&gRoom2BGM, 0.0f); }
 );
 
 Camera2D gCamera = {};
@@ -104,7 +145,6 @@ Texture2D gHealthBarTexture;
 Texture2D gNumbersTexture;
 Texture2D gPixelTexture;
 Texture2D gFontTexture;
-Music gBGM;
 
 void startGame() {
   gRoom->initialise();
@@ -142,8 +182,10 @@ void reset() {
   gMainMenu = std::make_unique<MainMenu>();
   gMainMenu->initialise();
   gRoom->initialise();
-  gRoom2->initialise();
   gCurrentScene = gMainMenu.get();
+  if (gCurrentBGM != &gBGM) {
+    switchBGM(&gBGM, 0.0f);
+  }
 
   resetMenuCamera();
 
@@ -156,8 +198,15 @@ void init() {
   SetTargetFPS(FPS);
 
   gBGM = LoadMusicStream("assets/sounds/pompeii.mp3");
-  SetMusicVolume(gBGM, 0.33f);
-  PlayMusicStream(gBGM);
+  gRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
+  gRoom2BGM.looping = false;
+  gRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");
+  gRoom3BGM.looping = true;
+  SetMusicVolume(gBGM, BGM_VOLUME);
+  SetMusicVolume(gRoom2BGM, 0.0f);
+  SetMusicVolume(gRoom3BGM, 0.0f);
+  gCurrentBGM = &gBGM;
+  PlayMusicStream(*gCurrentBGM);
 
   gPaperSound = LoadSound("assets/sounds/paper.ogg");
   gErrorSound = LoadSound("assets/sounds/error.ogg");
@@ -230,7 +279,6 @@ void init() {
   gExplodeShader.load("shaders/explode.glsl");
 
   gRoom->initialise();
-  gRoom2->initialise();
 
   reset();
 }
@@ -269,6 +317,9 @@ void update(float deltaTime) {
       gCurrentScene->update(FIXED_TIMESTEP);
     }
     deltaTime -= FIXED_TIMESTEP;
+    if (gAppStatus != RUNNING) {
+      break;
+    }
   }
 
   if (gCurrentScene) {
@@ -328,11 +379,13 @@ void render(double /*deltaTime*/) {
 
 void shutdown() {
   gCurrentScene = nullptr;
+  gCurrentBGM = nullptr;
   gMainMenu.reset();
   gWinMenu.reset();
   gLoseMenu.reset();
-  gRoom.reset();
   gRoom2.reset();
+  gRoom3.reset();
+  gRoom.reset();
   gExplodeShader.unload();
   gFadeShader.unload();
   UnloadTexture(gRoom1BgTexture);
@@ -374,6 +427,8 @@ void shutdown() {
   UnloadSound(gFolderSound);
   UnloadSound(gErrorSound);
   UnloadSound(gPaperSound);
+  UnloadMusicStream(gRoom3BGM);
+  UnloadMusicStream(gRoom2BGM);
   UnloadMusicStream(gBGM);
   CloseAudioDevice();
   CloseWindow();
@@ -383,7 +438,9 @@ int main() {
   init();
 
   while (gAppStatus != TERMINATED) {
-    UpdateMusicStream(gBGM);
+    if (gCurrentBGM) {
+      UpdateMusicStream(*gCurrentBGM);
+    }
     float deltaTime = static_cast<float>(GetTime() - gPreviousTicks);
     gPreviousTicks = static_cast<float>(GetTime());
 

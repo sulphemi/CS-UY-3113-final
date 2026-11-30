@@ -77,6 +77,7 @@ Texture2D gFolderTexture;
 Texture2D gFileTexture;
 Texture2D gHealthBarTexture;
 Texture2D gNumbersTexture;
+Texture2D gPixelTexture;
 Music gBGM;
 
 void startGame() {
@@ -187,6 +188,7 @@ void init() {
   gWinTexture = LoadTexture("assets/sprites/win.png");
   gLoseTexture = LoadTexture("assets/sprites/lose.png");
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
+  gPixelTexture = LoadTexture("assets/sprites/pixel.png");
 
   gRoom->initialise();
 
@@ -260,6 +262,7 @@ void shutdown() {
   gWinMenu.reset();
   gLoseMenu.reset();
   gRoom.reset();
+  UnloadTexture(gPixelTexture);
   UnloadTexture(gNumbersTexture);
   UnloadTexture(gLoseTexture);
   UnloadTexture(gWinTexture);

@@ -244,6 +244,7 @@ struct PlayerAtlas : public Renderable {
   static constexpr int CROUCH_WALK_FRAMES = 10;
   static constexpr int ATTACK_FRAMES = 8;
   static constexpr int ROLL_FRAMES = 7;
+  static constexpr int HURT_FRAMES = 4;
 
   std::array<std::unique_ptr<AnimatedSprite>, PlayerState::COUNT> mSprites;
   PlayerState mCurrentState = PlayerState::IDLE;
@@ -258,6 +259,7 @@ struct PlayerAtlas : public Renderable {
       const Texture2D* crouchWalkTexture,
       const Texture2D* attackTexture,
       const Texture2D* rollTexture,
+      const Texture2D* hurtTexture,
       double fps = 12.0
   ) :
       Renderable(idleTexture) {
@@ -282,6 +284,8 @@ struct PlayerAtlas : public Renderable {
     );
     mSprites[PlayerState::ROLL] =
         std::make_unique<AnimatedSprite>(rollTexture, ROLL_FRAMES, fps, false);
+    mSprites[PlayerState::HURT] =
+        std::make_unique<AnimatedSprite>(hurtTexture, HURT_FRAMES, fps, false);
   }
 
   void setState(PlayerState state, bool facingRight = true) {
@@ -434,10 +438,15 @@ struct Player : public PhysicsEntity {
   float mAttackCooldown = 0.0f;
   float mAttackCooldownDuration = 0.6f;
   bool mAttackHitboxSpawned = false;
+  static constexpr float HURT_DURATION = 4.0f / 12.0f;
+  static constexpr float HURT_IFRAMES_DURATION = 0.5f;
+
   float mRollTimer = 0.0f;
   float mRollDuration = 7.0f / 12.0f;
   float mRollCooldown = 0.0f;
   float mRollCooldownDuration = 0.4f;
+  float mHurtTimer = 0.0f;
+  float mInvulnerableTimer = 0.0f;
 
   Player() :
       PhysicsEntity(
@@ -450,7 +459,27 @@ struct Player : public PhysicsEntity {
           )
       ) {}
 
+  void takeDamage(float knockbackVelocityX) {
+    mAttackTimer = 0.0f;
+    mAttackHitboxSpawned = false;
+    mAttacks.clear();
+    mRollTimer = 0.0f;
+    mVelocity.x = 0.0f;
+    mHurtTimer = HURT_DURATION;
+    mInvunerable = true;
+    mInvulnerableTimer = HURT_IFRAMES_DURATION;
+    applyKnockback(knockbackVelocityX);
+    if (mPlayerAtlas && mPlayerAtlas->mSprites[PlayerState::HURT]) {
+      mPlayerAtlas->mSprites[PlayerState::HURT]->mCurrentFrame = 0;
+      mPlayerAtlas->mSprites[PlayerState::HURT]->mElapsedTime = 0.0;
+    }
+  }
+
   void processInput() {
+    if (mHurtTimer > 0.0f) {
+      mVelocity.x = 0.0f;
+      return;
+    }
     if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f) {
       if (IsKeyDown(KEY_LEFT) && !IsKeyDown(KEY_RIGHT)) {
         mFacingRight = false;
@@ -534,11 +563,26 @@ struct Player : public PhysicsEntity {
       mAttackCooldown -= deltaTime;
       if (mAttackCooldown < 0.0f) mAttackCooldown = 0.0f;
     }
+    if (mHurtTimer > 0.0f) {
+      mHurtTimer -= deltaTime;
+      if (mHurtTimer < 0.0f) mHurtTimer = 0.0f;
+    }
+    if (mInvulnerableTimer > 0.0f) {
+      mInvulnerableTimer -= deltaTime;
+      if (mInvulnerableTimer <= 0.0f) {
+        mInvulnerableTimer = 0.0f;
+        if (mRollTimer <= 0.0f) {
+          mInvunerable = false;
+        }
+      }
+    }
     if (mRollTimer > 0.0f) {
       mRollTimer -= deltaTime;
       if (mRollTimer <= 0.0f) {
         mRollTimer = 0.0f;
-        mInvunerable = false;
+        if (mInvulnerableTimer <= 0.0f) {
+          mInvunerable = false;
+        }
       }
     }
     if (mRollCooldown > 0.0f) {
@@ -551,7 +595,9 @@ struct Player : public PhysicsEntity {
 
   void updateAnimationState() const {
     if (!mPlayerAtlas) return;
-    if (mRollTimer > 0.0f) {
+    if (mHurtTimer > 0.0f) {
+      mPlayerAtlas->setState(PlayerState::HURT, mFacingRight);
+    } else if (mRollTimer > 0.0f) {
       mPlayerAtlas->setState(PlayerState::ROLL, mFacingRight);
     } else if (mAttackTimer > 0.0f) {
       mPlayerAtlas->setState(PlayerState::ATTACK, mFacingRight);
@@ -1019,6 +1065,9 @@ struct GameLevel : Scene {
             )) {
           attack.markHit(&mPlayer);
           PlaySound(gHurtSound);
+          const float dir =
+              (mPlayer.mPosition.x >= enemy->mPosition.x) ? 1.0f : -1.0f;
+          mPlayer.takeDamage(dir * 120.0f);
           // TODO: deal damage
           // gGameState.lives--;
           if (gGameState.lives <= 0) {

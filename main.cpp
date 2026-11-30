@@ -60,6 +60,7 @@ Texture2D gPlayerCrouchIdleTexture;
 Texture2D gPlayerCrouchWalkTexture;
 Texture2D gPlayerAttackTexture;
 Texture2D gPlayerRollTexture;
+Texture2D gPlayerHurtTexture;
 std::unique_ptr<PlayerAtlas> gCatAtlas;
 Texture2D gBossIdleTexture;
 Texture2D gBossWalkTexture;
@@ -147,6 +148,7 @@ void init() {
       LoadTexture("assets/sprites/player/player-crouch-walk.png");
   gPlayerAttackTexture = LoadTexture("assets/sprites/player/player-attack.png");
   gPlayerRollTexture = LoadTexture("assets/sprites/player/player-roll.png");
+  gPlayerHurtTexture = LoadTexture("assets/sprites/player/player-hurt.png");
   gCatAtlas = std::make_unique<PlayerAtlas>(
       &gPlayerIdleTexture,
       &gPlayerRunTexture,
@@ -156,6 +158,7 @@ void init() {
       &gPlayerCrouchWalkTexture,
       &gPlayerAttackTexture,
       &gPlayerRollTexture,
+      &gPlayerHurtTexture,
       12.0
   );
   gBossIdleTexture = LoadTexture("assets/sprites/samurai/idle.png");
@@ -275,6 +278,7 @@ void shutdown() {
   UnloadTexture(gBossWalkTexture);
   UnloadTexture(gBossIdleTexture);
   gCatAtlas.reset();
+  UnloadTexture(gPlayerHurtTexture);
   UnloadTexture(gPlayerRollTexture);
   UnloadTexture(gPlayerAttackTexture);
   UnloadTexture(gPlayerCrouchWalkTexture);

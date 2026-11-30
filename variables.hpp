@@ -3,7 +3,7 @@
 
 #include "raylib.h"
 
-enum AppStatus : char { RUNNING, TERMINATED, GAMEOVER, GAMEWIN };
+enum AppStatus : char { RUNNING, TERMINATED, GAMEOVER, GAMEWIN, DIALOGUE };
 
 struct GameState {
   int lives;

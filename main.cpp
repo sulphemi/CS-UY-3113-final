@@ -51,6 +51,7 @@ std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
 Camera2D gCamera = {};
 std::unique_ptr<MainMenu> gMainMenu;
 Scene* gCurrentScene = nullptr;
+Dialogue gDialogue;
 
 Texture2D gPlayerIdleTexture;
 Texture2D gPlayerRunTexture;
@@ -255,6 +256,10 @@ void render(double /*deltaTime*/) {
     gCurrentScene->renderUI();
   }
 
+  if (gAppStatus == DIALOGUE) {
+    gDialogue.render(SCREEN_WIDTH, SCREEN_HEIGHT);
+  }
+
   EndDrawing();
 }
 
@@ -327,6 +332,10 @@ int main() {
       case GAMEWIN:
         render(deltaTime);
         processInputGameOver(deltaTime);
+        break;
+      case DIALOGUE:
+        render(deltaTime);
+        gDialogue.processInput();
         break;
       default:
         break;

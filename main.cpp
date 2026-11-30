@@ -120,16 +120,17 @@ void init() {
   SetSoundVolume(gErrorSound, 0.33f);
   SetSoundVolume(gShutdownSound, 0.33f);
 
-  gPlayerIdleTexture = LoadTexture("assets/sprites/player-idle.png");
-  gPlayerRunTexture = LoadTexture("assets/sprites/player-run.png");
-  gPlayerRisingTexture = LoadTexture("assets/sprites/player-rising.png");
-  gPlayerFallingTexture = LoadTexture("assets/sprites/player-falling.png");
+  gPlayerIdleTexture = LoadTexture("assets/sprites/player/player-idle.png");
+  gPlayerRunTexture = LoadTexture("assets/sprites/player/player-run.png");
+  gPlayerRisingTexture = LoadTexture("assets/sprites/player/player-rising.png");
+  gPlayerFallingTexture =
+      LoadTexture("assets/sprites/player/player-falling.png");
   gPlayerCrouchIdleTexture =
-      LoadTexture("assets/sprites/player-crouch-idle.png");
+      LoadTexture("assets/sprites/player/player-crouch-idle.png");
   gPlayerCrouchWalkTexture =
-      LoadTexture("assets/sprites/player-crouch-walk.png");
-  gPlayerAttackTexture = LoadTexture("assets/sprites/player-attack.png");
-  gPlayerRollTexture = LoadTexture("assets/sprites/player-roll.png");
+      LoadTexture("assets/sprites/player/player-crouch-walk.png");
+  gPlayerAttackTexture = LoadTexture("assets/sprites/player/player-attack.png");
+  gPlayerRollTexture = LoadTexture("assets/sprites/player/player-roll.png");
   gCatAtlas = std::make_unique<PlayerAtlas>(
       &gPlayerIdleTexture,
       &gPlayerRunTexture,

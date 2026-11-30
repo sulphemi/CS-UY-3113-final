@@ -29,22 +29,27 @@ float gPreviousTicks = 0.0f;
 Texture2D gEndWinTexture;
 Texture2D gEndDeadTexture;
 Texture2D gEndFallTexture;
-Sound gPaperSound;
-Sound gErrorSound;
-Sound gFolderSound;
-Sound gShutdownSound;
 Sound gHitSound;
 Sound gAirSwingSound;
 Sound gHurtSound;
 Sound gSwordSwingSound;
+std::array<Sound, 6> gSlashSounds;
+size_t gSlashSoundIndex = 0;
+
+void playSlashSound() {
+  PlaySound(gSlashSounds[gSlashSoundIndex]);
+  gSlashSoundIndex = (gSlashSoundIndex + 1) % gSlashSounds.size();
+}
 std::unique_ptr<EndScreen> gWinMenu =
-    std::make_unique<EndScreen>(&gEndWinTexture, &gPaperSound, false);
+    std::make_unique<EndScreen>(&gEndWinTexture, nullptr, false);
 std::unique_ptr<EndScreen> gDeadMenu =
-    std::make_unique<EndScreen>(&gEndDeadTexture, &gShutdownSound, true);
+    std::make_unique<EndScreen>(&gEndDeadTexture, nullptr, true);
 std::unique_ptr<EndScreen> gFallMenu =
-    std::make_unique<EndScreen>(&gEndFallTexture, &gShutdownSound, true);
+    std::make_unique<EndScreen>(&gEndFallTexture, nullptr, true);
 
 Texture2D gRoom1BgTexture;
+Texture2D gRoom2BgTexture;
+Texture2D gRoom3BgTexture;
 
 Music gBGM;
 Music gRoom2BGM;
@@ -83,13 +88,13 @@ std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
     }
 );
 
-std::unique_ptr<GameLevel> gRoom3 = std::make_unique<GameLevel>(
+std::unique_ptr<GameLevel> gRoom3 = std::make_unique<Room3Level>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
     },
     Vector2{.x = 0.0f, .y = 79.0f},
     400.0f,
-    &gRoom1BgTexture,
+    &gRoom3BgTexture,
     [](GameLevel& /*level*/) { switchBGM(&gRoom3BGM, ROOM3_BGM_START_TIME); }
 );
 
@@ -108,7 +113,7 @@ std::unique_ptr<GameLevel> gRoom2 = std::make_unique<Room2Level>(
         .mColor = WHITE,
     },
     400.0f,
-    &gRoom1BgTexture,
+    &gRoom2BgTexture,
     [](GameLevel& /*level*/) { switchBGM(&gRoom2BGM, 0.0f); }
 );
 
@@ -120,6 +125,7 @@ Dialogue gDialogue;
 TransitionShader gFadeShader;
 TransitionShader gExplodeShader;
 AuraShader gAuraShader;
+PlasmaShader gPlasmaShader;
 RoomTransition gTransition;
 
 Texture2D gPlayerIdleTexture;
@@ -150,6 +156,7 @@ Texture2D gHealthBarTexture;
 Texture2D gNumbersTexture;
 Texture2D gPixelTexture;
 Texture2D gFontTexture;
+Texture2D gWarningTexture;
 
 void setupGameCamera(const Scene* scene) {
   gCamera.offset = {
@@ -247,17 +254,14 @@ void init() {
   gCurrentBGM = &gBGM;
   PlayMusicStream(*gCurrentBGM);
 
-  gPaperSound = LoadSound("assets/sounds/paper.ogg");
-  gErrorSound = LoadSound("assets/sounds/error.ogg");
-  gFolderSound = LoadSound("assets/sounds/folder.ogg");
-  gShutdownSound = LoadSound("assets/sounds/shutdown.mp3");
   gHitSound = LoadSound("assets/sounds/hit.mp3");
   gAirSwingSound = LoadSound("assets/sounds/air-swing.ogg");
   gHurtSound = LoadSound("assets/sounds/hurt.mp3");
   gSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
-
-  SetSoundVolume(gErrorSound, 0.33f);
-  SetSoundVolume(gShutdownSound, 0.33f);
+  for (Sound& slashSound : gSlashSounds) {
+    slashSound = LoadSound("assets/sounds/slash.ogg");
+    SetSoundVolume(slashSound, 0.15f);
+  }
 
   gPlayerIdleTexture = LoadTexture("assets/sprites/player/player-idle.png");
   gPlayerRunTexture = LoadTexture("assets/sprites/player/player-run.png");
@@ -313,11 +317,15 @@ void init() {
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
   gPixelTexture = LoadTexture("assets/sprites/pixel.png");
   gFontTexture = LoadTexture("assets/sprites/vt323.png");
+  gWarningTexture = LoadTexture("assets/sprites/warning.png");
   gRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
+  gRoom2BgTexture = LoadTexture("assets/sprites/bg/room2bg.png");
+  gRoom3BgTexture = LoadTexture("assets/sprites/bg/room3bg.png");
 
   gFadeShader.load("shaders/fade.glsl");
   gExplodeShader.load("shaders/explode.glsl");
   gAuraShader.load("shaders/aura.glsl");
+  gPlasmaShader.load("shaders/plasma.glsl");
 
   gRoom->initialise();
 
@@ -429,9 +437,11 @@ void shutdown() {
   gRoom2.reset();
   gRoom3.reset();
   gRoom.reset();
+  gPlasmaShader.unload();
   gAuraShader.unload();
   gExplodeShader.unload();
   gFadeShader.unload();
+  UnloadTexture(gWarningTexture);
   UnloadTexture(gRoom1BgTexture);
   UnloadTexture(gFontTexture);
   UnloadTexture(gPixelTexture);
@@ -464,14 +474,13 @@ void shutdown() {
   UnloadTexture(gPlayerRisingTexture);
   UnloadTexture(gPlayerRunTexture);
   UnloadTexture(gPlayerIdleTexture);
+  for (Sound& gSlashSound : gSlashSounds) {
+    UnloadSound(gSlashSound);
+  }
   UnloadSound(gSwordSwingSound);
   UnloadSound(gHurtSound);
   UnloadSound(gAirSwingSound);
   UnloadSound(gHitSound);
-  UnloadSound(gShutdownSound);
-  UnloadSound(gFolderSound);
-  UnloadSound(gErrorSound);
-  UnloadSound(gPaperSound);
   UnloadMusicStream(gRoom3BGM);
   UnloadMusicStream(gRoom2BGM);
   UnloadMusicStream(gBGM);

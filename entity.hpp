@@ -35,6 +35,9 @@ int randi(int min, int max);
 extern Texture2D gPixelTexture;
 extern Texture2D gFontTexture;
 void drawRectangle(Vector2 topRight, Vector2 wh, Color color);
+void drawRotatedRectangle(
+    Vector2 center, Vector2 wh, float rotationDeg, Color color
+);
 void drawText(
     std::string_view text,
     Color color,

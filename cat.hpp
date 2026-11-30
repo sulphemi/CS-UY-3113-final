@@ -1001,7 +1001,6 @@ extern Texture2D gHealthBarTexture;
 extern GameState gGameState;
 extern Sound gErrorSound;
 extern Sound gFolderSound;
-extern Sound gPaperSound;
 extern Sound gHitSound;
 extern Sound gAirSwingSound;
 extern Sound gHurtSound;
@@ -1187,6 +1186,48 @@ struct AuraShader {
 
 extern AuraShader gAuraShader;
 extern Texture2D gBossIdleTexture;
+
+struct PlasmaShader {
+  Shader mShader = {};
+  int mAspectLoc = -1;
+  int mTimeLoc = -1;
+  bool mLoaded = false;
+
+  void load(const char* fragmentPath) {
+    mShader = LoadShader(nullptr, fragmentPath);
+    mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+    mTimeLoc = GetShaderLocation(mShader, "u_time");
+    mLoaded = true;
+  }
+
+  void unload() {
+    if (mLoaded) {
+      UnloadShader(mShader);
+      mLoaded = false;
+    }
+  }
+
+  void begin(float aspect, float time) const {
+    if (!mLoaded) return;
+    if (mAspectLoc >= 0) {
+      SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+    }
+    if (mTimeLoc >= 0) {
+      SetShaderValue(mShader, mTimeLoc, &time, SHADER_UNIFORM_FLOAT);
+    }
+    BeginShaderMode(mShader);
+  }
+
+  void end() const {
+    if (mLoaded) {
+      EndShaderMode();
+    }
+  }
+};
+
+extern PlasmaShader gPlasmaShader;
+extern Texture2D gWarningTexture;
+void playSlashSound();
 
 struct TransitionOptions {
   const TransitionShader* mOutShader = &gFadeShader;
@@ -1434,13 +1475,13 @@ struct GameLevel : Scene {
               gDialogue.start(
                   {
                       // clang-format off
-                      {"samurai", "gg"},
+                      {"swordsman", "gg"},
                       {"you", "ggez"},
-                      {"samurai", "oh yeah?"},
-                      {"samurai", "say that again i dare you"},
+                      {"swordsman", "oh yeah?"},
+                      {"swordsman", "say that again i dare you"},
                       {"you", "i said ggez"},
-                      {"samurai", "now you've done it..."},
-                      {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
+                      {"swordsman", "i'll make you regret that..."},
+                      {"swordsman", "Domain Expansion: Flight of the Jabberwocky"},
                       // clang-format on
                   },
                   [interactablePos]() {
@@ -1663,14 +1704,18 @@ struct GameLevel : Scene {
         static_cast<float>(SCREEN_WIDTH) - playerMargin;
     const float playerBarLeft = playerBarRight - playerBarW;
     const float playerHpRatio =
-        (gGameState.maxHp > 0)
-            ? clamp(
-                  static_cast<float>(gGameState.hp) /
-                      static_cast<float>(gGameState.maxHp),
-                  0.0f,
-                  1.0f
-              )
-            : 0.0f;
+        (gGameState.maxHp > 0) ? clamp(
+                                     static_cast<float>(gGameState.hp) /
+                                         static_cast<float>(gGameState.maxHp),
+                                     0.0f,
+                                     1.0f
+                                 )
+                               : 0.0f;
+    drawRectangle(
+        Vector2{.x = playerBarRight + 1.0f, .y = playerMargin - 1.0f},
+        Vector2{.x = playerBarW + 2.0f, .y = playerBarH + 2.0f},
+        WHITE
+    );
     drawRectangle(
         Vector2{.x = playerBarRight, .y = playerMargin},
         Vector2{.x = playerBarW, .y = playerBarH},
@@ -1695,15 +1740,22 @@ struct GameLevel : Scene {
       const float bossBarH = 28.0f;
       const float bossBarY =
           static_cast<float>(SCREEN_HEIGHT) - bossMarginBottom - bossBarH;
-      const float bossHpRatio =
-          (boss->mMaxHp > 0)
-              ? clamp(
-                    static_cast<float>(boss->mHp) /
-                        static_cast<float>(boss->mMaxHp),
-                    0.0f,
-                    1.0f
-                )
-              : 0.0f;
+      const float bossHpRatio = (boss->mMaxHp > 0)
+                                    ? clamp(
+                                          static_cast<float>(boss->mHp) /
+                                              static_cast<float>(boss->mMaxHp),
+                                          0.0f,
+                                          1.0f
+                                      )
+                                    : 0.0f;
+      drawRectangle(
+          Vector2{
+              .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX + 1.0f,
+              .y = bossBarY - 1.0f
+          },
+          Vector2{.x = bossBarW + 2.0f, .y = bossBarH + 2.0f},
+          WHITE
+      );
       drawRectangle(
           Vector2{
               .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX, .y = bossBarY
@@ -1798,10 +1850,119 @@ struct TimedGameLevel : public GameLevel {
   }
 };
 
+struct DiagonalSlash {
+  enum Stage : unsigned char { WARNING, WINDUP, ACTIVE, DONE };
+
+  static constexpr float WARNING_DURATION = 2.0f;
+  static constexpr float WINDUP_DURATION = 0.35f;
+  static constexpr float ACTIVE_DURATION = 1.0f;
+  static constexpr float WINDUP_WIDTH = 1.0f;
+  static constexpr float MAX_ACTIVE_WIDTH = 10.0f;
+  static constexpr float MIN_HURTBOX_WIDTH = 2.0f;
+  static constexpr float SLASH_LENGTH = 400.0f;
+
+  Vector2 mPosition;
+  float mRotationDeg;
+  Stage mStage = WARNING;
+  float mStageTimer = 0.0f;
+  bool mHasHitPlayer = false;
+  AnimatedSprite mWarningSprite;
+
+  DiagonalSlash(Vector2 position, float rotationDeg) :
+      mPosition(position),
+      mRotationDeg(rotationDeg),
+      mWarningSprite(
+          &gWarningTexture, 2, 8.0, true, Vector2{.x = 4.5f, .y = 7.0f}
+      ) {}
+
+  float currentWidth() const {
+    if (mStage == WINDUP) {
+      return WINDUP_WIDTH;
+    }
+    if (mStage == ACTIVE) {
+      return MAX_ACTIVE_WIDTH *
+             (1.0f - clamp(mStageTimer / ACTIVE_DURATION, 0.0f, 1.0f));
+    }
+    return 0.0f;
+  }
+
+  bool hasActiveHurtbox() const {
+    return mStage == ACTIVE && currentWidth() >= MIN_HURTBOX_WIDTH;
+  }
+
+  RotatedRectangleHitbox getHurtbox() const {
+    return RotatedRectangleHitbox(
+        Vector2{.x = currentWidth(), .y = SLASH_LENGTH},
+        mRotationDeg,
+        Vector2{.x = 0.0f, .y = 0.0f},
+        HitboxType::ENEMY_ATTACK
+    );
+  }
+
+  void update(float deltaTime) {
+    if (mStage == DONE) return;
+    mStageTimer += deltaTime;
+
+    if (mStage == WARNING) {
+      mWarningSprite.tick(deltaTime);
+      if (mStageTimer >= WARNING_DURATION) {
+        mStageTimer -= WARNING_DURATION;
+        mStage = WINDUP;
+        playSlashSound();
+      }
+    }
+    if (mStage == WINDUP) {
+      mWarningSprite.tick(deltaTime);
+      if (mStageTimer >= WINDUP_DURATION) {
+        mStageTimer -= WINDUP_DURATION;
+        mStage = ACTIVE;
+      }
+    }
+    if (mStage == ACTIVE) {
+      if (mStageTimer >= ACTIVE_DURATION) {
+        mStage = DONE;
+      }
+    }
+  }
+
+  void render() const {
+    if (mStage == WARNING || mStage == WINDUP) {
+      mWarningSprite.render(
+          {.x = mPosition.x, .y = mPosition.y - 1.0f}, {.x = 1.0f, .y = 1.0f}
+      );
+    }
+    if (mStage == WINDUP || mStage == ACTIVE) {
+      const float width = currentWidth();
+      if (width > 0.0f) {
+        drawRotatedRectangle(
+            mPosition,
+            Vector2{.x = width, .y = SLASH_LENGTH},
+            mRotationDeg,
+            WHITE
+        );
+      }
+    }
+#ifdef DEBUG
+    if (hasActiveHurtbox()) {
+      getHurtbox().render(mPosition);
+    }
+#endif
+  }
+};
+
 struct Room2Level : public TimedGameLevel {
   enum Phase : unsigned char { PHASE_1, PHASE_2 };
 
   static constexpr float PHASE_2_START_TIME = 31.0f;
+  static constexpr float INITIAL_SLASH_COOLDOWN = 2.0f;
+  static constexpr float SLASH_COOLDOWN = 3.0f;
+  static constexpr float TRIPLET_INTERVAL = 0.1f;
+  static constexpr int MIN_SLASH_BURST = 3;
+  static constexpr int MAX_SLASH_BURST = 6;
+  static constexpr float SLASH_MIN_ANGLE = 12.0f;
+  static constexpr float SLASH_MAX_ANGLE = 24.0f;
+  static constexpr float SLASH_MIN_SPACING = 40.0f;
+  static constexpr float SLASH_CUTOFF_MARGIN = 3.0f;
   static constexpr float AURA_MAX_STARTUP = 3.2f;
   static constexpr float AURA_STARTUP_SPEED = 2.4f;
   static constexpr float AURA_MAX_DIST = 320.0f;
@@ -1813,6 +1974,11 @@ struct Room2Level : public TimedGameLevel {
   std::unique_ptr<AnimatedSprite> mBossIdleSprite;
   float mAuraTime = 0.0f;
   float mAuraStartup = -0.15f;
+  std::vector<DiagonalSlash> mSlashes;
+  float mNextTripletTime = INITIAL_SLASH_COOLDOWN;
+  int mTripletRemaining = 0;
+  float mTripletTimer = 0.0f;
+  std::vector<float> mTripletUsedX;
 
   using TimedGameLevel::TimedGameLevel;
 
@@ -1821,6 +1987,11 @@ struct Room2Level : public TimedGameLevel {
     mPhase = PHASE_1;
     mAuraTime = 0.0f;
     mAuraStartup = -0.15f;
+    mSlashes.clear();
+    mNextTripletTime = INITIAL_SLASH_COOLDOWN;
+    mTripletRemaining = 0;
+    mTripletTimer = 0.0f;
+    mTripletUsedX.clear();
     mBossIdleSprite = std::make_unique<AnimatedSprite>(
         &gBossIdleTexture,
         BossAtlas::IDLE_FRAMES,
@@ -1834,11 +2005,100 @@ struct Room2Level : public TimedGameLevel {
     mPhase = PHASE_2;
     mAuraTime = 0.0f;
     mAuraStartup = -0.15f;
+    mTripletRemaining = 0;
+    mTripletTimer = 0.0f;
+    mTripletUsedX.clear();
     mPlayer.mForceSlowWalk = true;
     mPlayer.mIsSlowWalking = true;
     if (mBossIdleSprite) {
       mBossIdleSprite->mCurrentFrame = 0;
       mBossIdleSprite->mElapsedTime = 0.0;
+    }
+  }
+
+  void spawnSlashInTriplet() {
+    if (mPlatforms.empty()) return;
+    const Platform& floor = mPlatforms[0];
+    const float platLeft = floor.mPosition.x + floor.mHitbox.mOffset.x -
+                           floor.mHitbox.mDim.x / 2.0f;
+    const float platRight = floor.mPosition.x + floor.mHitbox.mOffset.x +
+                            floor.mHitbox.mDim.x / 2.0f;
+    const float platTop = floor.mPosition.y + floor.mHitbox.mOffset.y -
+                          floor.mHitbox.mDim.y / 2.0f;
+
+    const float edgeMargin = 16.0f;
+    const float minX = platLeft + edgeMargin;
+    const float maxX = platRight - edgeMargin;
+
+    float spawnX = 0.0f;
+    if (mTripletUsedX.empty()) {
+      spawnX = clamp(mPlayer.mPosition.x + randf(-20.0f, 20.0f), minX, maxX);
+    } else {
+      for (int attempt = 0; attempt < 10; attempt++) {
+        spawnX = randf(minX, maxX);
+        bool spaced = true;
+        for (float usedX : mTripletUsedX) {
+          if (std::fabs(spawnX - usedX) < SLASH_MIN_SPACING) {
+            spaced = false;
+            break;
+          }
+        }
+        if (spaced) break;
+      }
+    }
+
+    mTripletUsedX.push_back(spawnX);
+    const float sign = (randi(0, 1) == 0) ? -1.0f : 1.0f;
+    const float rotationDeg = sign * randf(SLASH_MIN_ANGLE, SLASH_MAX_ANGLE);
+    mSlashes.emplace_back(Vector2{.x = spawnX, .y = platTop}, rotationDeg);
+  }
+
+  void updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
+    if (mPhase == PHASE_1) {
+      if (mElapsed >= mNextTripletTime &&
+          mElapsed < PHASE_2_START_TIME - SLASH_CUTOFF_MARGIN) {
+        mNextTripletTime += SLASH_COOLDOWN;
+        mTripletRemaining = randi(MIN_SLASH_BURST, MAX_SLASH_BURST);
+        mTripletTimer = 0.0f;
+        mTripletUsedX.clear();
+      }
+      if (mTripletRemaining > 0) {
+        mTripletTimer -= deltaTime;
+        if (mTripletTimer <= 0.0f) {
+          spawnSlashInTriplet();
+          mTripletRemaining--;
+          mTripletTimer = TRIPLET_INTERVAL;
+        }
+      }
+    }
+
+    for (size_t i = 0; i < mSlashes.size();) {
+      mSlashes[i].update(deltaTime);
+      if (checkPlayerHit && !mSlashes[i].mHasHitPlayer &&
+          mSlashes[i].hasActiveHurtbox() && !mPlayer.mInvunerable &&
+          mPlayer.mHitbox) {
+        const RotatedRectangleHitbox hurtbox = mSlashes[i].getHurtbox();
+        if (hurtbox.isColliding(
+                mSlashes[i].mPosition, *mPlayer.mHitbox, mPlayer.mPosition
+            )) {
+          mSlashes[i].mHasHitPlayer = true;
+          PlaySound(gHurtSound);
+          const float dir =
+              (mPlayer.mPosition.x >= mSlashes[i].mPosition.x) ? 1.0f : -1.0f;
+          mPlayer.takeDamage(dir * 120.0f);
+          gGameState.hp--;
+          if (gGameState.hp <= 0) {
+            gGameState.hp = 0;
+            triggerDead();
+            return;
+          }
+        }
+      }
+      if (mSlashes[i].mStage == DiagonalSlash::DONE) {
+        mSlashes.erase(mSlashes.begin() + static_cast<ptrdiff_t>(i));
+        continue;
+      }
+      i++;
     }
   }
 
@@ -1880,9 +2140,14 @@ struct Room2Level : public TimedGameLevel {
 
     TimedGameLevel::update(deltaTime);
 
+    if (gCurrentScene != this) return;
+
     if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
       enterPhase2();
     }
+
+    updatePhase1Slashes(deltaTime, true);
+    if (gCurrentScene != this) return;
 
     if (mPhase == PHASE_2) {
       updatePhase2Effects(deltaTime);
@@ -1891,6 +2156,7 @@ struct Room2Level : public TimedGameLevel {
 
   void updateTransition(float deltaTime) override {
     TimedGameLevel::updateTransition(deltaTime);
+    updatePhase1Slashes(deltaTime, false);
     if (mPhase == PHASE_2) {
       updatePhase2Effects(deltaTime);
     }
@@ -1923,6 +2189,9 @@ struct Room2Level : public TimedGameLevel {
   }
 
   void renderRoomExtras() const override {
+    for (const DiagonalSlash& slash : mSlashes) {
+      slash.render();
+    }
     if (mPhase == PHASE_2 && mBossIdleSprite) {
       const bool facingRight = mPlayer.mPosition.x >= mBossPosition.x;
       mBossIdleSprite->render(
@@ -1931,6 +2200,48 @@ struct Room2Level : public TimedGameLevel {
           !facingRight
       );
     }
+  }
+};
+
+struct Room3Level : public GameLevel {
+  float mPlasmaTime = 0.0f;
+
+  using GameLevel::GameLevel;
+
+  void initialise() override {
+    GameLevel::initialise();
+    mPlasmaTime = 0.0f;
+  }
+
+  void update(float deltaTime) override {
+    mPlasmaTime += deltaTime;
+    GameLevel::update(deltaTime);
+  }
+
+  void updateTransition(float deltaTime) override {
+    mPlasmaTime += deltaTime;
+    GameLevel::updateTransition(deltaTime);
+  }
+
+  void renderBackground() const override {
+    const float zoom = (gCamera.zoom > 0.0f) ? gCamera.zoom : 1.0f;
+    const float viewW = static_cast<float>(SCREEN_WIDTH) / zoom;
+    const float viewH = static_cast<float>(SCREEN_HEIGHT) / zoom;
+    const float aspect =
+        static_cast<float>(SCREEN_WIDTH) / static_cast<float>(SCREEN_HEIGHT);
+    const float left = gCamera.target.x - gCamera.offset.x / zoom;
+    const float top = gCamera.target.y - gCamera.offset.y / zoom;
+
+    gPlasmaShader.begin(aspect, mPlasmaTime);
+    DrawTexturePro(
+        gPixelTexture,
+        Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
+        Rectangle{.x = left, .y = top, .width = viewW, .height = viewH},
+        Vector2{.x = 0.0f, .y = 0.0f},
+        0.0f,
+        WHITE
+    );
+    gPlasmaShader.end();
   }
 };
 
@@ -1960,7 +2271,6 @@ struct MainMenu : public Scene {
     }
 
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
-      PlaySound(gPaperSound);
       if (mSelectedOption == Option::PLAY) {
         startGame();
       } else if (mSelectedOption == Option::EXIT) {
@@ -2040,7 +2350,6 @@ struct EndScreen : public Scene {
 
   void processInput(float /*deltaTime*/) override {
     if (IsKeyPressed(KEY_ENTER)) {
-      PlaySound(gPaperSound);
       if (mRetryRoom) {
         retryLastRoom();
       } else {

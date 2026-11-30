@@ -43,6 +43,24 @@ void drawRectangle(Vector2 topRight, Vector2 wh, Color color) {
   );
 }
 
+void drawRotatedRectangle(
+    Vector2 center, Vector2 wh, float rotationDeg, Color color
+) {
+  DrawTexturePro(
+      gPixelTexture,
+      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
+      Rectangle{
+          .x = center.x,
+          .y = center.y,
+          .width = wh.x,
+          .height = wh.y,
+      },
+      Vector2{.x = wh.x / 2.0f, .y = wh.y / 2.0f},
+      rotationDeg,
+      color
+  );
+}
+
 void drawText(
     std::string_view text, Color color, Vector2 position, float scale
 ) {

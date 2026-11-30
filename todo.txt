@@ -1,5 +1,7 @@
 - camera lookahead thingy + camera lines
 - add a jump buffer
+- draw foreground in front of the player/entities
+- constrain camera
 
 credits:
 hit.mp3: https://pixabay.com/sound-effects/film-special-effects-classic-punch-impact-352711/

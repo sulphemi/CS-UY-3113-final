@@ -1118,15 +1118,18 @@ struct GameLevel : Scene {
   std::vector<std::unique_ptr<Interactable>> mInteractables;
   Vector2 mSpawnPosition;
   float mFallBoundary;
+  const Texture2D* mBgTexture;
 
   GameLevel(
       std::vector<Platform> platforms,
       Vector2 spawnPosition,
-      float fallBoundary = 400.0f
+      float fallBoundary = 400.0f,
+      const Texture2D* bgTexture = nullptr
   ) :
       mPlatforms(std::move(platforms)),
       mSpawnPosition(spawnPosition),
-      mFallBoundary(fallBoundary) {
+      mFallBoundary(fallBoundary),
+      mBgTexture(bgTexture) {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
@@ -1254,6 +1257,36 @@ struct GameLevel : Scene {
 
   void render() override {
     ClearBackground(mBackgroundColor);
+    if (mBgTexture) {
+      DrawTexturePro(
+          *mBgTexture,
+          Rectangle{
+              .x = 0.0f,
+              .y = 0.0f,
+              .width = static_cast<float>(mBgTexture->width),
+              .height = static_cast<float>(mBgTexture->height),
+          },
+          Rectangle{
+              .x = -static_cast<float>(mBgTexture->width) / 2.0f,
+              .y = -static_cast<float>(mBgTexture->height) / 2.0f,
+              .width = static_cast<float>(mBgTexture->width),
+              .height = static_cast<float>(mBgTexture->height),
+          },
+          Vector2{.x = 0.0f, .y = 0.0f},
+          0.0f,
+          WHITE
+      );
+    }
+    for (const Platform& platform : mPlatforms) {
+      drawRectangle(
+          {.x = platform.mPosition.x + platform.mHitbox.mOffset.x +
+                platform.mHitbox.mDim.x / 2.0f,
+           .y = platform.mPosition.y + platform.mHitbox.mOffset.y -
+                platform.mHitbox.mDim.y / 2.0f},
+          platform.mHitbox.mDim,
+          WHITE
+      );
+    }
     for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
       enemy->render(0.0);
     }
@@ -1291,12 +1324,6 @@ struct GameLevel : Scene {
   void shutdown() override {}
 
   const Vector2* getCameraTarget() const override { return &mPlayer.mPosition; }
-};
-
-struct BossLevel : public GameLevel {
-  using GameLevel::GameLevel;
-
-  float mProjectileSpawnInterval = 0.0f;
 };
 
 extern AppStatus gAppStatus;

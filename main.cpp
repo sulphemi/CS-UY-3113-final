@@ -41,11 +41,17 @@ std::unique_ptr<EndScreen> gWinMenu =
 std::unique_ptr<EndScreen> gLoseMenu =
     std::make_unique<EndScreen>(&gLoseTexture, &gShutdownSound);
 
+Texture2D gRoom1BgTexture;
+
 std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
     std::vector<Platform>{
         Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
+        Platform({.x = -416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+        Platform({.x = 416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
     },
-    Vector2{.x = 0.0f, .y = 0.0f}
+    Vector2{.x = 0.0f, .y = 0.0f},
+    400.0f,
+    &gRoom1BgTexture
 );
 
 Camera2D gCamera = {};
@@ -85,6 +91,7 @@ Music gBGM;
 
 void startGame() {
   gRoom->initialise();
+
   gCamera.offset = {
       .x = SCREEN_WIDTH / 2.0f,
       .y = SCREEN_HEIGHT / 2.0f,
@@ -194,6 +201,7 @@ void init() {
   gNumbersTexture = LoadTexture("assets/sprites/numbers.png");
   gPixelTexture = LoadTexture("assets/sprites/pixel.png");
   gFontTexture = LoadTexture("assets/sprites/vt323.png");
+  gRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
 
   gRoom->initialise();
 
@@ -271,6 +279,7 @@ void shutdown() {
   gWinMenu.reset();
   gLoseMenu.reset();
   gRoom.reset();
+  UnloadTexture(gRoom1BgTexture);
   UnloadTexture(gFontTexture);
   UnloadTexture(gPixelTexture);
   UnloadTexture(gNumbersTexture);

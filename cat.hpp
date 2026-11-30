@@ -324,7 +324,10 @@ struct Platform {
 };
 
 struct PhysicsEntity : public Entity {
+  static constexpr float KNOCKBACK_DECAY = 600.0f;
+
   Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
+  float mKnockbackVelocityX = 0.0f;
   bool mIsGrounded = false;
   float mGravity = 540.0f;
 
@@ -387,6 +390,8 @@ struct PhysicsEntity : public Entity {
     }
   }
 
+  void applyKnockback(float velocityX) { mKnockbackVelocityX = velocityX; }
+
   void updatePhysics(float deltaTime, const std::vector<Platform>& platforms) {
     mIsGrounded = false;
     mVelocity.y += mGravity * deltaTime;
@@ -394,9 +399,19 @@ struct PhysicsEntity : public Entity {
     mPosition.y += mVelocity.y * deltaTime;
     checkCollisionY(platforms);
 
-    mPosition.x += mVelocity.x * deltaTime;
+    mPosition.x += (mVelocity.x + mKnockbackVelocityX) * deltaTime;
     checkCollisionX(platforms);
+
+    if (mKnockbackVelocityX > 0.0f) {
+      mKnockbackVelocityX -= KNOCKBACK_DECAY * deltaTime;
+      if (mKnockbackVelocityX < 0.0f) mKnockbackVelocityX = 0.0f;
+    } else if (mKnockbackVelocityX < 0.0f) {
+      mKnockbackVelocityX += KNOCKBACK_DECAY * deltaTime;
+      if (mKnockbackVelocityX > 0.0f) mKnockbackVelocityX = 0.0f;
+    }
   }
+
+  virtual void updateBehavior(float /*deltaTime*/, Vector2 /*playerPos*/) {}
 };
 
 struct Player : public PhysicsEntity {
@@ -561,6 +576,7 @@ enum BossState : unsigned char {
   BOSS_IDLE,
   BOSS_WALK,
   BOSS_RUN,
+  BOSS_DASH,
   BOSS_ATTACK1,
   BOSS_ATTACK2,
   BOSS_ATTACK3,
@@ -571,6 +587,7 @@ struct BossAtlas : public Renderable {
   static constexpr int IDLE_FRAMES = 10;
   static constexpr int WALK_FRAMES = 12;
   static constexpr int RUN_FRAMES = 16;
+  static constexpr int DASH_FRAMES = 8;
   static constexpr int ATTACK1_FRAMES = 7;
   static constexpr int ATTACK2_FRAMES = 7;
   static constexpr int ATTACK3_FRAMES = 6;
@@ -583,6 +600,7 @@ struct BossAtlas : public Renderable {
       const Texture2D* idleTexture,
       const Texture2D* walkTexture,
       const Texture2D* runTexture,
+      const Texture2D* dashTexture,
       const Texture2D* attack1Texture,
       const Texture2D* attack2Texture,
       const Texture2D* attack3Texture,
@@ -597,6 +615,9 @@ struct BossAtlas : public Renderable {
     );
     mSprites[BossState::BOSS_RUN] = std::make_unique<AnimatedSprite>(
         runTexture, RUN_FRAMES, fps, true, Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_DASH] = std::make_unique<AnimatedSprite>(
+        dashTexture, DASH_FRAMES, fps, false, Vector2{.x = 0.0f, .y = 32.0f}
     );
     mSprites[BossState::BOSS_ATTACK1] = std::make_unique<AnimatedSprite>(
         attack1Texture,
@@ -654,8 +675,34 @@ struct BossAtlas : public Renderable {
 extern std::unique_ptr<BossAtlas> gBossAtlas;
 
 struct Boss1 : public PhysicsEntity {
+  static constexpr float ATTACK_RANGE = 37.0f;
+  static constexpr float DASH_MIN_RANGE = 200.0f;
+  static constexpr float WALK_SPEED = 45.0f;
+  static constexpr float RUN_SPEED = 175.0f;
+  static constexpr float IDLE_MIN_DURATION = 1.0f;
+  static constexpr float IDLE_MAX_DURATION = 3.0f;
+  static constexpr int DASH_TELEPORT_FRAME = 4;
+  static constexpr float DASH_DURATION = 8.0f / 12.0f;
+  static constexpr float ATTACK1_DURATION = 7.0f / 12.0f;
+  static constexpr float ATTACK2_DURATION = 7.0f / 12.0f;
+  static constexpr float ATTACK3_DURATION = 6.0f / 12.0f;
+  static constexpr float ATTACK_TELEGRAPH_DURATION = 0.4f;
+
+  enum BossBehaviorState : unsigned char {
+    BEHAVIOR_IDLE,
+    BEHAVIOR_RUN,
+    BEHAVIOR_DASH,
+    BEHAVIOR_SLASH,
+    BEHAVIOR_DOUBLE_SLASH_1,
+    BEHAVIOR_DOUBLE_SLASH_2
+  };
+
   BossAtlas* mBossAtlas = nullptr;
   bool mFacingRight = false;
+  BossBehaviorState mBehaviorState = BEHAVIOR_IDLE;
+  float mStateTimer = 0.0f;
+  float mTelegraphTimer = 0.0f;
+  bool mDashTeleported = false;
 
   Boss1(Vector2 position = {.x = 150.0f, .y = 60.0f}) :
       PhysicsEntity(
@@ -667,9 +714,120 @@ struct Boss1 : public PhysicsEntity {
               HitboxType::ENEMY
           )
       ),
-      mBossAtlas(gBossAtlas.get()) {}
+      mBossAtlas(gBossAtlas.get()) {
+    enterIdle();
+  }
+
+  void enterIdle() {
+    mBehaviorState = BEHAVIOR_IDLE;
+    mStateTimer = randf(IDLE_MIN_DURATION, IDLE_MAX_DURATION);
+  }
+
+  void startRandomAttack() {
+    mTelegraphTimer = ATTACK_TELEGRAPH_DURATION;
+    if (randi(0, 1) == 0) {
+      mBehaviorState = BEHAVIOR_SLASH;
+      mStateTimer = ATTACK1_DURATION;
+      if (mBossAtlas) mBossAtlas->setState(BOSS_ATTACK1, mFacingRight);
+    } else {
+      mBehaviorState = BEHAVIOR_DOUBLE_SLASH_1;
+      mStateTimer = ATTACK3_DURATION;
+      if (mBossAtlas) mBossAtlas->setState(BOSS_ATTACK3, mFacingRight);
+    }
+  }
+
+  void updateBehavior(float deltaTime, Vector2 playerPos) override {
+    const float dx = playerPos.x - mPosition.x;
+    const bool inRange = std::fabs(dx) <= ATTACK_RANGE;
+
+    switch (mBehaviorState) {
+      case BEHAVIOR_IDLE: {
+        mFacingRight = dx >= 0.0f;
+        if (!inRange) {
+          mVelocity.x = (mFacingRight ? 1.0f : -1.0f) * WALK_SPEED;
+          if (mBossAtlas) mBossAtlas->setState(BOSS_WALK, mFacingRight);
+        } else {
+          mVelocity.x = 0.0f;
+          if (mBossAtlas) mBossAtlas->setState(BOSS_IDLE, mFacingRight);
+        }
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          if (!inRange) {
+            if (std::fabs(dx) > DASH_MIN_RANGE && randi(0, 1) == 0) {
+              mBehaviorState = BEHAVIOR_DASH;
+              mStateTimer = DASH_DURATION;
+              mDashTeleported = false;
+              mVelocity.x = 0.0f;
+              if (mBossAtlas) mBossAtlas->setState(BOSS_DASH, mFacingRight);
+            } else {
+              mBehaviorState = BEHAVIOR_RUN;
+              if (mBossAtlas) mBossAtlas->setState(BOSS_RUN, mFacingRight);
+            }
+          } else {
+            startRandomAttack();
+          }
+        }
+        break;
+      }
+      case BEHAVIOR_RUN: {
+        mFacingRight = dx >= 0.0f;
+        mVelocity.x = (mFacingRight ? 1.0f : -1.0f) * RUN_SPEED;
+        if (mBossAtlas) mBossAtlas->setState(BOSS_RUN, mFacingRight);
+        if (inRange) {
+          mVelocity.x = 0.0f;
+          startRandomAttack();
+        }
+        break;
+      }
+      case BEHAVIOR_DASH: {
+        mVelocity.x = 0.0f;
+        if (!mDashTeleported && mBossAtlas && mBossAtlas->mSprites[BOSS_DASH] &&
+            mBossAtlas->mSprites[BOSS_DASH]->mCurrentFrame >=
+                DASH_TELEPORT_FRAME) {
+          mDashTeleported = true;
+          mPosition.x =
+              playerPos.x + (mFacingRight ? -ATTACK_RANGE : ATTACK_RANGE);
+          mFacingRight = (playerPos.x - mPosition.x) >= 0.0f;
+          mBossAtlas->setState(BOSS_DASH, mFacingRight);
+        }
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          startRandomAttack();
+        }
+        break;
+      }
+      case BEHAVIOR_SLASH:
+      case BEHAVIOR_DOUBLE_SLASH_2: {
+        mVelocity.x = 0.0f;
+        if (mTelegraphTimer > 0.0f) {
+          mTelegraphTimer -= deltaTime;
+          break;
+        }
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          enterIdle();
+        }
+        break;
+      }
+      case BEHAVIOR_DOUBLE_SLASH_1: {
+        mVelocity.x = 0.0f;
+        if (mTelegraphTimer > 0.0f) {
+          mTelegraphTimer -= deltaTime;
+          break;
+        }
+        mStateTimer -= deltaTime;
+        if (mStateTimer <= 0.0f) {
+          mBehaviorState = BEHAVIOR_DOUBLE_SLASH_2;
+          mStateTimer = ATTACK2_DURATION;
+          if (mBossAtlas) mBossAtlas->setState(BOSS_ATTACK2, mFacingRight);
+        }
+        break;
+      }
+    }
+  }
 
   void tick(double deltaTime) override {
+    if (mTelegraphTimer > 0.0f) return;
     if (mBossAtlas) {
       mBossAtlas->tick(deltaTime);
     }
@@ -776,6 +934,7 @@ struct GameLevel : Scene {
       mPlayer.mPlayerAtlas->tick(deltaTime);
     }
     for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+      enemy->updateBehavior(deltaTime, mPlayer.mPosition);
       enemy->updatePhysics(deltaTime, mPlatforms);
       enemy->tick(deltaTime);
     }
@@ -786,6 +945,9 @@ struct GameLevel : Scene {
                 mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
             )) {
           attack.markHit(enemy.get());
+          const float dir =
+              (enemy->mPosition.x >= mPlayer.mPosition.x) ? 1.0f : -1.0f;
+          enemy->applyKnockback(dir * 120.0f);
 #ifdef DEBUG
           std::println("hit {}", static_cast<const void*>(enemy.get()));
 #endif

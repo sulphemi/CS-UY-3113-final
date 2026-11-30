@@ -60,6 +60,7 @@ std::unique_ptr<PlayerAtlas> gCatAtlas;
 Texture2D gBossIdleTexture;
 Texture2D gBossWalkTexture;
 Texture2D gBossRunTexture;
+Texture2D gBossDashTexture;
 Texture2D gBossAttack1Texture;
 Texture2D gBossAttack2Texture;
 Texture2D gBossAttack3Texture;
@@ -152,6 +153,7 @@ void init() {
   gBossIdleTexture = LoadTexture("assets/sprites/samurai/idle.png");
   gBossWalkTexture = LoadTexture("assets/sprites/samurai/walk.png");
   gBossRunTexture = LoadTexture("assets/sprites/samurai/run.png");
+  gBossDashTexture = LoadTexture("assets/sprites/samurai/dash.png");
   gBossAttack1Texture = LoadTexture("assets/sprites/samurai/attack1.png");
   gBossAttack2Texture = LoadTexture("assets/sprites/samurai/attack2.png");
   gBossAttack3Texture = LoadTexture("assets/sprites/samurai/attack3.png");
@@ -159,6 +161,7 @@ void init() {
       &gBossIdleTexture,
       &gBossWalkTexture,
       &gBossRunTexture,
+      &gBossDashTexture,
       &gBossAttack1Texture,
       &gBossAttack2Texture,
       &gBossAttack3Texture,
@@ -259,6 +262,7 @@ void shutdown() {
   UnloadTexture(gBossAttack3Texture);
   UnloadTexture(gBossAttack2Texture);
   UnloadTexture(gBossAttack1Texture);
+  UnloadTexture(gBossDashTexture);
   UnloadTexture(gBossRunTexture);
   UnloadTexture(gBossWalkTexture);
   UnloadTexture(gBossIdleTexture);

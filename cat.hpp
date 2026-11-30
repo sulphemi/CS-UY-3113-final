@@ -322,10 +322,84 @@ struct Platform {
       mHitbox(dim) {}
 };
 
-struct Player : public Entity {
-  PlayerAtlas* mPlayerAtlas = nullptr;
+struct PhysicsEntity : public Entity {
   Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
   bool mIsGrounded = false;
+  float mGravity = 540.0f;
+
+  using Entity::Entity;
+
+  const RectangleHitbox* getHitbox() const {
+    return static_cast<const RectangleHitbox*>(mHitbox.get());
+  }
+
+  void checkCollisionY(const std::vector<Platform>& platforms) {
+    const RectangleHitbox* hitbox = getHitbox();
+    if (!hitbox) return;
+    const float halfH = hitbox->mDim.y / 2.0f;
+
+    for (const Platform& platform : platforms) {
+      if (hitbox->isColliding(
+              mPosition, platform.mHitbox, platform.mPosition
+          )) {
+        if (mVelocity.y > 0.0f) {
+          const float platformTop = platform.mPosition.y +
+                                    platform.mHitbox.mOffset.y -
+                                    platform.mHitbox.mDim.y / 2.0f;
+          mPosition.y = platformTop - hitbox->mOffset.y - halfH;
+          mVelocity.y = 0.0f;
+          mIsGrounded = true;
+        } else if (mVelocity.y < 0.0f) {
+          const float platformBottom = platform.mPosition.y +
+                                       platform.mHitbox.mOffset.y +
+                                       platform.mHitbox.mDim.y / 2.0f;
+          mPosition.y = platformBottom - hitbox->mOffset.y + halfH;
+          mVelocity.y = 0.0f;
+        }
+      }
+    }
+  }
+
+  void checkCollisionX(const std::vector<Platform>& platforms) {
+    const RectangleHitbox* hitbox = getHitbox();
+    if (!hitbox) return;
+    const float halfW = hitbox->mDim.x / 2.0f;
+
+    for (const Platform& platform : platforms) {
+      if (hitbox->isColliding(
+              mPosition, platform.mHitbox, platform.mPosition
+          )) {
+        if (mVelocity.x > 0.0f) {
+          const float platformLeft = platform.mPosition.x +
+                                     platform.mHitbox.mOffset.x -
+                                     platform.mHitbox.mDim.x / 2.0f;
+          mPosition.x = platformLeft - hitbox->mOffset.x - halfW;
+          mVelocity.x = 0.0f;
+        } else if (mVelocity.x < 0.0f) {
+          const float platformRight = platform.mPosition.x +
+                                      platform.mHitbox.mOffset.x +
+                                      platform.mHitbox.mDim.x / 2.0f;
+          mPosition.x = platformRight - hitbox->mOffset.x + halfW;
+          mVelocity.x = 0.0f;
+        }
+      }
+    }
+  }
+
+  void updatePhysics(float deltaTime, const std::vector<Platform>& platforms) {
+    mIsGrounded = false;
+    mVelocity.y += mGravity * deltaTime;
+
+    mPosition.y += mVelocity.y * deltaTime;
+    checkCollisionY(platforms);
+
+    mPosition.x += mVelocity.x * deltaTime;
+    checkCollisionX(platforms);
+  }
+};
+
+struct Player : public PhysicsEntity {
+  PlayerAtlas* mPlayerAtlas = nullptr;
   bool mFacingRight = true;
   bool mIsSlowWalking = false;
   bool mInvunerable = false;
@@ -335,7 +409,6 @@ struct Player : public Entity {
   float mMoveSpeed = 95.0f;
   float mSlowWalkSpeed = 45.0f;
   float mJumpSpeed = -215.0f;
-  float mGravity = 540.0f;
   float mAttackTimer = 0.0f;
   float mAttackDuration = 8.0f / 12.0f;
   float mAttackCooldown = 0.0f;
@@ -346,7 +419,7 @@ struct Player : public Entity {
   float mRollCooldownDuration = 0.4f;
 
   Player() :
-      Entity(
+      PhysicsEntity(
           {.x = 0.0f, .y = 0.0f},
           nullptr,
           std::make_unique<RectangleHitbox>(
@@ -355,11 +428,6 @@ struct Player : public Entity {
               PLAYER
           )
       ) {}
-
-  // TODO: use parallel pointer
-  const RectangleHitbox* getHitbox() const {
-    return static_cast<const RectangleHitbox*>(mHitbox.get());
-  }
 
   void processInput() {
     if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f) {
@@ -412,59 +480,6 @@ struct Player : public Entity {
     }
   }
 
-  void checkCollisionY(const std::vector<Platform>& platforms) {
-    const RectangleHitbox* playerHitbox = getHitbox();
-    if (!playerHitbox) return;
-    const float halfH = playerHitbox->mDim.y / 2.0f;
-
-    for (const Platform& platform : platforms) {
-      if (playerHitbox->isColliding(
-              mPosition, platform.mHitbox, platform.mPosition
-          )) {
-        if (mVelocity.y > 0.0f) {
-          const float platformTop = platform.mPosition.y +
-                                    platform.mHitbox.mOffset.y -
-                                    platform.mHitbox.mDim.y / 2.0f;
-          mPosition.y = platformTop - playerHitbox->mOffset.y - halfH;
-          mVelocity.y = 0.0f;
-          mIsGrounded = true;
-        } else if (mVelocity.y < 0.0f) {
-          const float platformBottom = platform.mPosition.y +
-                                       platform.mHitbox.mOffset.y +
-                                       platform.mHitbox.mDim.y / 2.0f;
-          mPosition.y = platformBottom - playerHitbox->mOffset.y + halfH;
-          mVelocity.y = 0.0f;
-        }
-      }
-    }
-  }
-
-  void checkCollisionX(const std::vector<Platform>& platforms) {
-    const RectangleHitbox* playerHitbox = getHitbox();
-    if (!playerHitbox) return;
-    const float halfW = playerHitbox->mDim.x / 2.0f;
-
-    for (const Platform& platform : platforms) {
-      if (playerHitbox->isColliding(
-              mPosition, platform.mHitbox, platform.mPosition
-          )) {
-        if (mVelocity.x > 0.0f) {
-          const float platformLeft = platform.mPosition.x +
-                                     platform.mHitbox.mOffset.x -
-                                     platform.mHitbox.mDim.x / 2.0f;
-          mPosition.x = platformLeft - playerHitbox->mOffset.x - halfW;
-          mVelocity.x = 0.0f;
-        } else if (mVelocity.x < 0.0f) {
-          const float platformRight = platform.mPosition.x +
-                                      platform.mHitbox.mOffset.x +
-                                      platform.mHitbox.mDim.x / 2.0f;
-          mPosition.x = platformRight - playerHitbox->mOffset.x + halfW;
-          mVelocity.x = 0.0f;
-        }
-      }
-    }
-  }
-
   void update(float deltaTime, const std::vector<Platform>& platforms) {
     if (mAttackTimer > 0.0f) {
       mAttackTimer -= deltaTime;
@@ -486,14 +501,7 @@ struct Player : public Entity {
       if (mRollCooldown < 0.0f) mRollCooldown = 0.0f;
     }
 
-    mIsGrounded = false;
-    mVelocity.y += mGravity * deltaTime;
-
-    mPosition.y += mVelocity.y * deltaTime;
-    checkCollisionY(platforms);
-
-    mPosition.x += mVelocity.x * deltaTime;
-    checkCollisionX(platforms);
+    updatePhysics(deltaTime, platforms);
   }
 
   void updateAnimationState() const {
@@ -620,17 +628,17 @@ struct BossAtlas : public Renderable {
 
 extern std::unique_ptr<BossAtlas> gBossAtlas;
 
-struct Boss1 : public Entity {
+struct Boss1 : public PhysicsEntity {
   BossAtlas* mBossAtlas = nullptr;
   bool mFacingRight = false;
 
   Boss1(Vector2 position = {.x = 150.0f, .y = 60.0f}) :
-      Entity(
+      PhysicsEntity(
           position,
           nullptr,
           std::make_unique<RectangleHitbox>(
-              Vector2{.x = 18.0f, .y = 32.0f},
-              Vector2{.x = -4.0f, .y = 8.0f},
+              Vector2{.x = 16.0f, .y = 32.0f},
+              Vector2{.x = -2.0f, .y = 8.0f},
               HitboxType::ENEMY
           )
       ),
@@ -740,6 +748,7 @@ struct GameLevel : Scene {
       mPlayer.mPlayerAtlas->tick(deltaTime);
     }
     if (mBoss) {
+      mBoss->updatePhysics(deltaTime, mPlatforms);
       mBoss->tick(deltaTime);
     }
   }

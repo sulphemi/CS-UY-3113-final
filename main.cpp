@@ -55,6 +55,7 @@ Texture2D gPlayerFallingTexture;
 Texture2D gPlayerCrouchIdleTexture;
 Texture2D gPlayerCrouchWalkTexture;
 Texture2D gPlayerAttackTexture;
+Texture2D gPlayerRollTexture;
 std::unique_ptr<PlayerAtlas> gCatAtlas;
 Texture2D gMenuTexture;
 Texture2D gSelectPlayTexture;
@@ -128,6 +129,7 @@ void init() {
   gPlayerCrouchWalkTexture =
       LoadTexture("assets/sprites/player-crouch-walk.png");
   gPlayerAttackTexture = LoadTexture("assets/sprites/player-attack.png");
+  gPlayerRollTexture = LoadTexture("assets/sprites/player-roll.png");
   gCatAtlas = std::make_unique<PlayerAtlas>(
       &gPlayerIdleTexture,
       &gPlayerRunTexture,
@@ -136,6 +138,7 @@ void init() {
       &gPlayerCrouchIdleTexture,
       &gPlayerCrouchWalkTexture,
       &gPlayerAttackTexture,
+      &gPlayerRollTexture,
       12.0
   );
   gMenuTexture = LoadTexture("assets/sprites/main-menu.png");
@@ -230,6 +233,7 @@ void shutdown() {
   UnloadTexture(gSelectPlayTexture);
   UnloadTexture(gMenuTexture);
   gCatAtlas.reset();
+  UnloadTexture(gPlayerRollTexture);
   UnloadTexture(gPlayerAttackTexture);
   UnloadTexture(gPlayerCrouchWalkTexture);
   UnloadTexture(gPlayerCrouchIdleTexture);

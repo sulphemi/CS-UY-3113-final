@@ -229,6 +229,7 @@ enum PlayerState : unsigned char {
   CROUCH_IDLE,
   CROUCH_WALK,
   ATTACK,
+  ROLL,
   HURT,
   COUNT
 };
@@ -241,6 +242,7 @@ struct PlayerAtlas : public Renderable {
   static constexpr int CROUCH_IDLE_FRAMES = 10;
   static constexpr int CROUCH_WALK_FRAMES = 10;
   static constexpr int ATTACK_FRAMES = 8;
+  static constexpr int ROLL_FRAMES = 7;
 
   std::array<std::unique_ptr<AnimatedSprite>, PlayerState::COUNT> mSprites;
   PlayerState mCurrentState = PlayerState::IDLE;
@@ -254,6 +256,7 @@ struct PlayerAtlas : public Renderable {
       const Texture2D* crouchIdleTexture,
       const Texture2D* crouchWalkTexture,
       const Texture2D* attackTexture,
+      const Texture2D* rollTexture,
       double fps = 12.0
   ) :
       Renderable(idleTexture) {
@@ -276,6 +279,8 @@ struct PlayerAtlas : public Renderable {
     mSprites[PlayerState::ATTACK] = std::make_unique<AnimatedSprite>(
         attackTexture, ATTACK_FRAMES, fps, false, Vector2{.x = 8.0f, .y = 8.0f}
     );
+    mSprites[PlayerState::ROLL] =
+        std::make_unique<AnimatedSprite>(rollTexture, ROLL_FRAMES, fps, false);
   }
 
   void setState(PlayerState state, bool facingRight = true) {
@@ -323,6 +328,9 @@ struct Player : public Entity {
   bool mIsGrounded = false;
   bool mFacingRight = true;
   bool mIsSlowWalking = false;
+  bool mInvunerable = false;
+
+  static constexpr float ROLL_SPEED = 100.0f;
 
   float mMoveSpeed = 95.0f;
   float mSlowWalkSpeed = 45.0f;
@@ -332,6 +340,10 @@ struct Player : public Entity {
   float mAttackDuration = 8.0f / 12.0f;
   float mAttackCooldown = 0.0f;
   float mAttackCooldownDuration = 0.6f;
+  float mRollTimer = 0.0f;
+  float mRollDuration = 7.0f / 12.0f;
+  float mRollCooldown = 0.0f;
+  float mRollCooldownDuration = 0.4f;
 
   Player() :
       Entity(
@@ -350,6 +362,23 @@ struct Player : public Entity {
   }
 
   void processInput() {
+    if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f) {
+      mRollTimer = mRollDuration;
+      mRollCooldown = mRollCooldownDuration;
+      mInvunerable = true;
+      mAttackTimer = 0.0f;
+    }
+
+    if (mRollTimer > 0.0f) {
+      mVelocity.x = (mFacingRight ? 1.0f : -1.0f) * ROLL_SPEED;
+      return;
+    }
+
+    if (mAttackTimer > 0.0f) {
+      mVelocity.x = 0.0f;
+      return;
+    }
+
     float moveDir = 0.0f;
     if (IsKeyDown(KEY_LEFT)) {
       moveDir -= 1.0f;
@@ -362,7 +391,7 @@ struct Player : public Entity {
     const float speed = mIsSlowWalking ? mSlowWalkSpeed : mMoveSpeed;
     mVelocity.x = moveDir * speed;
 
-    if ((IsKeyPressed(KEY_UP) && mIsGrounded)) {
+    if ((IsKeyPressed(KEY_Z) && mIsGrounded)) {
       mVelocity.y = mJumpSpeed;
       mIsGrounded = false;
     }
@@ -440,6 +469,17 @@ struct Player : public Entity {
       mAttackCooldown -= deltaTime;
       if (mAttackCooldown < 0.0f) mAttackCooldown = 0.0f;
     }
+    if (mRollTimer > 0.0f) {
+      mRollTimer -= deltaTime;
+      if (mRollTimer <= 0.0f) {
+        mRollTimer = 0.0f;
+        mInvunerable = false;
+      }
+    }
+    if (mRollCooldown > 0.0f) {
+      mRollCooldown -= deltaTime;
+      if (mRollCooldown < 0.0f) mRollCooldown = 0.0f;
+    }
 
     mIsGrounded = false;
     mVelocity.y += mGravity * deltaTime;
@@ -453,7 +493,9 @@ struct Player : public Entity {
 
   void updateAnimationState() const {
     if (!mPlayerAtlas) return;
-    if (mAttackTimer > 0.0f) {
+    if (mRollTimer > 0.0f) {
+      mPlayerAtlas->setState(PlayerState::ROLL, mFacingRight);
+    } else if (mAttackTimer > 0.0f) {
       mPlayerAtlas->setState(PlayerState::ATTACK, mFacingRight);
     } else if (!mIsGrounded) {
       if (mVelocity.y < 0.0f) {

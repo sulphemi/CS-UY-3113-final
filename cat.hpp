@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <numbers>
 #include <print>
 #include <unordered_map>
 #include <utility>
@@ -1012,29 +1013,223 @@ struct Goal : public Entity {
 };
 
 extern AppStatus gAppStatus;
+extern Camera2D gCamera;
+
+inline Vector2 worldToScreenUV(
+    Vector2 worldPos, const Camera2D& camera, int screenWidth, int screenHeight
+) {
+  const float relX = (worldPos.x - camera.target.x) * camera.zoom;
+  const float relY = (worldPos.y - camera.target.y) * camera.zoom;
+  const float rad = camera.rotation * (PI / 180.0f);
+  const float cosR = std::cos(rad);
+  const float sinR = std::sin(rad);
+  const float screenX = relX * cosR - relY * sinR + camera.offset.x;
+  const float screenY = relX * sinR + relY * cosR + camera.offset.y;
+  return Vector2{
+      .x = screenX / static_cast<float>(screenWidth),
+      .y = screenY / static_cast<float>(screenHeight),
+  };
+}
+
+struct TransitionShader {
+  Shader mShader = {};
+  int mProgressLoc = -1;
+  int mColorLoc = -1;
+  int mCenterLoc = -1;
+  int mAspectLoc = -1;
+  bool mLoaded = false;
+
+  void load(const char* fragmentPath) {
+    mShader = LoadShader(nullptr, fragmentPath);
+    mProgressLoc = GetShaderLocation(mShader, "u_progress");
+    mColorLoc = GetShaderLocation(mShader, "u_color");
+    mCenterLoc = GetShaderLocation(mShader, "u_center");
+    mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+    mLoaded = true;
+  }
+
+  void unload() {
+    if (mLoaded) {
+      UnloadShader(mShader);
+      mLoaded = false;
+    }
+  }
+
+  void render(
+      float progress,
+      Color color,
+      Vector2 center,
+      int screenWidth,
+      int screenHeight
+  ) const {
+    if (!mLoaded) return;
+
+    // TODO: can we avoid c arrays here?
+    const float colorVec[3] = {
+        static_cast<float>(color.r) / 255.0f,
+        static_cast<float>(color.g) / 255.0f,
+        static_cast<float>(color.b) / 255.0f,
+    };
+    const float centerVec[2] = {center.x, center.y};
+    const float aspect =
+        static_cast<float>(screenWidth) / static_cast<float>(screenHeight);
+
+    if (mProgressLoc >= 0) {
+      SetShaderValue(mShader, mProgressLoc, &progress, SHADER_UNIFORM_FLOAT);
+    }
+    if (mColorLoc >= 0) {
+      SetShaderValue(mShader, mColorLoc, colorVec, SHADER_UNIFORM_VEC3);
+    }
+    if (mCenterLoc >= 0) {
+      SetShaderValue(mShader, mCenterLoc, centerVec, SHADER_UNIFORM_VEC2);
+    }
+    if (mAspectLoc >= 0) {
+      SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+    }
+
+    BeginShaderMode(mShader);
+    DrawTexturePro(
+        gPixelTexture,
+        Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
+        Rectangle{
+            .x = 0.0f,
+            .y = 0.0f,
+            .width = static_cast<float>(screenWidth),
+            .height = static_cast<float>(screenHeight),
+        },
+        Vector2{.x = 0.0f, .y = 0.0f},
+        0.0f,
+        WHITE
+    );
+    EndShaderMode();
+  }
+};
+
+extern TransitionShader gFadeShader;
+extern TransitionShader gExplodeShader;
+
+struct TransitionOptions {
+  const TransitionShader* mOutShader = &gFadeShader;
+  const TransitionShader* mInShader = &gFadeShader;
+  float mOutDuration = 0.15f;
+  float mInDuration = 0.15f;
+  Color mColor = BLACK;
+  Vector2 mCenter = {.x = 0.5f, .y = 0.5f};
+};
+
+struct RoomTransition {
+  enum Phase : unsigned char { IDLE, TRANSITION_OUT, TRANSITION_IN };
+
+  Phase mPhase = IDLE;
+  Scene* mTargetScene = nullptr;
+  TransitionOptions mOptions = {};
+  float mElapsed = 0.0f;
+  float mProgress = 0.0f;
+
+  void start(Scene* targetScene, TransitionOptions options = {}) {
+    if (!targetScene) return;
+    mTargetScene = targetScene;
+    mOptions = options;
+    if (!mOptions.mOutShader) mOptions.mOutShader = &gFadeShader;
+    if (!mOptions.mInShader) mOptions.mInShader = &gFadeShader;
+    mPhase = TRANSITION_OUT;
+    mElapsed = 0.0f;
+    mProgress = 0.0f;
+    gAppStatus = TRANSITION;
+  }
+
+  void reset() {
+    mPhase = IDLE;
+    mTargetScene = nullptr;
+    mElapsed = 0.0f;
+    mProgress = 0.0f;
+  }
+
+  bool update(float deltaTime) {
+    if (mPhase == IDLE) return false;
+
+    mElapsed += deltaTime;
+    if (mPhase == TRANSITION_OUT) {
+      if (mOptions.mOutDuration <= 0.0f || mElapsed >= mOptions.mOutDuration) {
+        mProgress = 1.0f;
+        mElapsed = 0.0f;
+        mPhase = TRANSITION_IN;
+
+        if (mTargetScene) {
+          gCurrentScene = mTargetScene;
+          gCurrentScene->initialise();
+          if (const Vector2* target = gCurrentScene->getCameraTarget()) {
+            gCamera.target = *target;
+          }
+        }
+      } else {
+        mProgress = clamp(mElapsed / mOptions.mOutDuration, 0.0f, 1.0f);
+      }
+    } else if (mPhase == TRANSITION_IN) {
+      if (mOptions.mInDuration <= 0.0f || mElapsed >= mOptions.mInDuration) {
+        reset();
+        gAppStatus = RUNNING;
+        return true;
+      } else {
+        mProgress = 1.0f - clamp(mElapsed / mOptions.mInDuration, 0.0f, 1.0f);
+      }
+    }
+    return false;
+  }
+
+  void render(int screenWidth, int screenHeight) const {
+    if (mPhase == IDLE) return;
+
+    const TransitionShader* shader =
+        (mPhase == TRANSITION_OUT) ? mOptions.mOutShader : mOptions.mInShader;
+    if (shader) {
+      shader->render(
+          mProgress,
+          mOptions.mColor,
+          mOptions.mCenter,
+          screenWidth,
+          screenHeight
+      );
+    }
+  }
+};
+
+extern RoomTransition gTransition;
+
+struct GameLevel;
+extern std::unique_ptr<GameLevel> gRoom2;
 
 struct Dialogue {
   std::vector<std::pair<std::string_view, std::string_view>> mLines;
+  std::function<void()> mOnComplete;
   size_t mCurrentIndex = 0;
   bool mJustClosed = false;
 
-  void start(std::vector<std::pair<std::string_view, std::string_view>> lines) {
+  void start(
+      std::vector<std::pair<std::string_view, std::string_view>> lines,
+      std::function<void()> onComplete = nullptr
+  ) {
     if (lines.empty()) return;
     mLines = std::move(lines);
+    mOnComplete = std::move(onComplete);
     mCurrentIndex = 0;
     mJustClosed = false;
     gAppStatus = DIALOGUE;
   }
 
   void processInput() {
-    if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER) ||
-        IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_X)) {
+    if (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_X)) {
       mCurrentIndex++;
       if (mCurrentIndex >= mLines.size()) {
         mLines.clear();
         mCurrentIndex = 0;
         mJustClosed = true;
         gAppStatus = RUNNING;
+        std::function<void()> callback = std::move(mOnComplete);
+        mOnComplete = nullptr;
+        if (callback) {
+          callback();
+        }
       }
     }
   }
@@ -1119,17 +1314,20 @@ struct GameLevel : Scene {
   Vector2 mSpawnPosition;
   float mFallBoundary;
   const Texture2D* mBgTexture;
+  std::function<void(GameLevel&)> mOnInit;
 
   GameLevel(
       std::vector<Platform> platforms,
       Vector2 spawnPosition,
       float fallBoundary = 400.0f,
-      const Texture2D* bgTexture = nullptr
+      const Texture2D* bgTexture = nullptr,
+      std::function<void(GameLevel&)> onInit = nullptr
   ) :
       mPlatforms(std::move(platforms)),
       mSpawnPosition(spawnPosition),
       mFallBoundary(fallBoundary),
-      mBgTexture(bgTexture) {
+      mBgTexture(bgTexture),
+      mOnInit(std::move(onInit)) {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
   }
 
@@ -1150,14 +1348,40 @@ struct GameLevel : Scene {
     mPlayer.mPlayerAtlas = gCatAtlas.get();
     mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
+    mPlayer.mKnockbackVelocityX = 0.0f;
     mPlayer.mIsGrounded = false;
+    mPlayer.mInTrigger = false;
+    mPlayer.mAttackTimer = 0.0f;
+    mPlayer.mAttackCooldown = 0.0f;
+    mPlayer.mAttackHitboxSpawned = false;
+    mPlayer.mRollTimer = 0.0f;
+    mPlayer.mRollCooldown = 0.0f;
+    mPlayer.mHurtTimer = 0.0f;
+    mPlayer.mInvulnerableTimer = 0.0f;
+    mPlayer.mInvunerable = false;
+    mPlayer.mAttacks.clear();
+    if (mPlayer.mPlayerAtlas) {
+      mPlayer.mPlayerAtlas->setState(PlayerState::IDLE, mPlayer.mFacingRight);
+    }
     mEnemies.clear();
-    mEnemies.push_back(
-        std::make_unique<Boss1>(Vector2{.x = 150.0f, .y = 60.0f})
-    );
+    mInteractables.clear();
+    if (mOnInit) {
+      mOnInit(*this);
+    }
   }
 
   void processInput(float /*deltaTime*/) override { mPlayer.processInput(); }
+
+  void updateTransition(float deltaTime) override {
+    for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+      enemy->updateBehavior(deltaTime, mPlayer.mPosition);
+      enemy->updatePhysics(deltaTime, mPlatforms);
+      enemy->tick(deltaTime);
+    }
+    for (std::unique_ptr<Interactable>& interactable : mInteractables) {
+      interactable->tick(deltaTime);
+    }
+  }
 
   void update(float deltaTime) override {
     mPlayer.update(deltaTime, mPlatforms);
@@ -1208,9 +1432,10 @@ struct GameLevel : Scene {
           std::println("hit {}", static_cast<const void*>(enemy));
 #endif
           if (enemy->takeDamage(1)) {
+            const Vector2 interactablePos = enemy->mPosition;
             mInteractables.push_back(
                 std::make_unique<Interactable>(
-                    enemy->mPosition,
+                    interactablePos,
                     std::make_unique<AnimatedSprite>(
                         &gBossKneelTexture,
                         1,
@@ -1223,18 +1448,38 @@ struct GameLevel : Scene {
                         Vector2{.x = 0.0f, .y = 0.0f},
                         HitboxType::TRIGGER
                     ),
-                    []() {
-                      gDialogue.start({
-                          // clang-format off
-                        {"samurai", "gg"},
-                        {"you", "ggez"},
-                        {"samurai", "oh yeah?"},
-                        {"samurai", "say that again i dare you"},
-                        {"you", "i said ggez"},
-                        {"samurai", "now you've done it..."},
-                        {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
-                          // clang-format on
-                      });
+                    [interactablePos]() {
+                      gDialogue.start(
+                          {
+                              // clang-format off
+                              {"samurai", "gg"},
+                              {"you", "ggez"},
+                              {"samurai", "oh yeah?"},
+                              {"samurai", "say that again i dare you"},
+                              {"you", "i said ggez"},
+                              {"samurai", "now you've done it..."},
+                              {"samurai", "Domain Expansion: Flight of the Jabberwocky"},
+                              // clang-format on
+                          },
+                          [interactablePos]() {
+                            gTransition.start(
+                                gRoom2.get(),
+                                TransitionOptions{
+                                    .mOutShader = &gExplodeShader,
+                                    .mInShader = &gFadeShader,
+                                    .mOutDuration = 1.2f,
+                                    .mInDuration = 0.15f,
+                                    .mColor = BLACK,
+                                    .mCenter = worldToScreenUV(
+                                        interactablePos,
+                                        gCamera,
+                                        SCREEN_WIDTH,
+                                        SCREEN_HEIGHT
+                                    ),
+                                }
+                            );
+                          }
+                      );
                     }
                 )
             );
@@ -1247,6 +1492,7 @@ struct GameLevel : Scene {
     }
     mPlayer.mInTrigger = false;
     for (std::unique_ptr<Interactable>& interactable : mInteractables) {
+      interactable->tick(deltaTime);
       interactable->checkInteraction(mPlayer);
       if (interactable->mPlayerInRange) {
         mPlayer.mInTrigger = true;

@@ -1,9 +1,21 @@
 #pragma once
+#include <numbers>
 #include <vector>
 
 #include "raylib.h"
 
-enum AppStatus : char { RUNNING, TERMINATED, GAMEOVER, GAMEWIN, DIALOGUE };
+// TODO: man idfk
+#undef PI
+constexpr float PI = std::numbers::pi_v<float>;
+
+enum AppStatus : char {
+  RUNNING,
+  TERMINATED,
+  GAMEOVER,
+  GAMEWIN,
+  DIALOGUE,
+  TRANSITION
+};
 
 struct GameState {
   int lives;

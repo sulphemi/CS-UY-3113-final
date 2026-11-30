@@ -11,12 +11,12 @@ const char* const TITLE = "cat";
 constexpr int ORIGINAL_WIDTH = 640, ORIGINAL_HEIGHT = 360;
 
 // scale factor
-constexpr int SCREEN_SCALE = 3;
+extern constexpr int SCREEN_SCALE = 3;
 constexpr Vector2 SCREEN_SCALE_VEC = {.x = SCREEN_SCALE, .y = SCREEN_SCALE};
 
 // target screen params
-constexpr int SCREEN_WIDTH = ORIGINAL_WIDTH * SCREEN_SCALE,
-              SCREEN_HEIGHT = ORIGINAL_HEIGHT * SCREEN_SCALE;
+extern constexpr int SCREEN_WIDTH = ORIGINAL_WIDTH * SCREEN_SCALE;
+extern constexpr int SCREEN_HEIGHT = ORIGINAL_HEIGHT * SCREEN_SCALE;
 constexpr int FPS = 60;
 
 AppStatus gAppStatus = RUNNING;
@@ -51,6 +51,20 @@ std::unique_ptr<GameLevel> gRoom = std::make_unique<GameLevel>(
     },
     Vector2{.x = 0.0f, .y = 0.0f},
     400.0f,
+    &gRoom1BgTexture,
+    [](GameLevel& level) {
+      level.mEnemies.push_back(
+          std::make_unique<Boss1>(Vector2{.x = 150.0f, .y = 60.0f})
+      );
+    }
+);
+
+std::unique_ptr<GameLevel> gRoom2 = std::make_unique<GameLevel>(
+    std::vector<Platform>{
+        Platform({.x = 0.0f, .y = 100.0f}, {.x = 1200.0f, .y = 32.0f}),
+    },
+    Vector2{.x = 0.0f, .y = 65.0f},
+    400.0f,
     &gRoom1BgTexture
 );
 
@@ -58,6 +72,9 @@ Camera2D gCamera = {};
 std::unique_ptr<MainMenu> gMainMenu;
 Scene* gCurrentScene = nullptr;
 Dialogue gDialogue;
+TransitionShader gFadeShader;
+TransitionShader gExplodeShader;
+RoomTransition gTransition;
 
 Texture2D gPlayerIdleTexture;
 Texture2D gPlayerRunTexture;
@@ -117,9 +134,15 @@ void resetMenuCamera() {
 void reset() {
   gAppStatus = RUNNING;
   gGameState.lives = 3;
+  gTransition.reset();
+  gDialogue.mLines.clear();
+  gDialogue.mOnComplete = nullptr;
+  gDialogue.mCurrentIndex = 0;
+  gDialogue.mJustClosed = false;
   gMainMenu = std::make_unique<MainMenu>();
   gMainMenu->initialise();
   gRoom->initialise();
+  gRoom2->initialise();
   gCurrentScene = gMainMenu.get();
 
   resetMenuCamera();
@@ -203,7 +226,11 @@ void init() {
   gFontTexture = LoadTexture("assets/sprites/vt323.png");
   gRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
 
+  gFadeShader.load("shaders/fade.glsl");
+  gExplodeShader.load("shaders/explode.glsl");
+
   gRoom->initialise();
+  gRoom2->initialise();
 
   reset();
 }
@@ -253,6 +280,28 @@ void update(float deltaTime) {
   gTimeAccumulator = deltaTime;
 }
 
+void updateTransition(float deltaTime) {
+  deltaTime += gTimeAccumulator;
+
+  if (deltaTime < FIXED_TIMESTEP) {
+    gTimeAccumulator = deltaTime;
+    return;
+  }
+
+  while (deltaTime >= FIXED_TIMESTEP) {
+    if (gCurrentScene) {
+      gCurrentScene->updateTransition(FIXED_TIMESTEP);
+    }
+    const bool finished = gTransition.update(FIXED_TIMESTEP);
+    deltaTime -= FIXED_TIMESTEP;
+    if (finished) {
+      break;
+    }
+  }
+
+  gTimeAccumulator = deltaTime;
+}
+
 void render(double /*deltaTime*/) {
   BeginDrawing();
 
@@ -270,6 +319,10 @@ void render(double /*deltaTime*/) {
     gDialogue.render(SCREEN_WIDTH, SCREEN_HEIGHT);
   }
 
+  if (gAppStatus == TRANSITION) {
+    gTransition.render(SCREEN_WIDTH, SCREEN_HEIGHT);
+  }
+
   EndDrawing();
 }
 
@@ -279,6 +332,9 @@ void shutdown() {
   gWinMenu.reset();
   gLoseMenu.reset();
   gRoom.reset();
+  gRoom2.reset();
+  gExplodeShader.unload();
+  gFadeShader.unload();
   UnloadTexture(gRoom1BgTexture);
   UnloadTexture(gFontTexture);
   UnloadTexture(gPixelTexture);
@@ -348,6 +404,14 @@ int main() {
       case DIALOGUE:
         render(deltaTime);
         gDialogue.processInput();
+        break;
+      case TRANSITION:
+        if (WindowShouldClose()) {
+          gAppStatus = TERMINATED;
+          break;
+        }
+        updateTransition(deltaTime);
+        render(deltaTime);
         break;
       default:
         break;

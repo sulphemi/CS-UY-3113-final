@@ -13,6 +13,7 @@ struct Scene {
   virtual void initialise() = 0;
   virtual void processInput(float deltaTime) = 0;
   virtual void update(float deltaTime) = 0;
+  virtual void updateTransition(float /*deltaTime*/) {}
   virtual void render() = 0;
   virtual void renderUI() {}
   virtual void shutdown() = 0;

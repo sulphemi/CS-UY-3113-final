@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <vector>
 
 #include "hitbox.hpp"
 #include "raylib.h"
@@ -44,6 +45,7 @@ struct Renderable {
 struct Entity {
   std::unique_ptr<Renderable> mSprite;
   std::unique_ptr<Hitbox> mHitbox;
+  std::vector<std::unique_ptr<Hitbox>> mAttacks;
   Vector2 mPosition;
   Vector2 mScale;
 

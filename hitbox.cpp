@@ -36,9 +36,9 @@ bool RectangleHitbox::collidesWithShape(
 
 void RectangleHitbox::render(Vector2 pos) const {
   Color drawColor = WHITE;
-  if (mType == BAD) {
+  if (mType == ENEMY) {
     drawColor = RED;
-  } else if (mType == GOAL) {
+  } else if (mType == TRIGGER) {
     drawColor = GREEN;
   } else if (mType == PLAYER) {
     drawColor = BLUE;

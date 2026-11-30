@@ -1,7 +1,15 @@
 #pragma once
 #include "raylib.h"
 
-enum HitboxType : char { NONE, PLAYER, BAD, GOAL };
+enum HitboxType : unsigned char {
+  NONE,
+  PLAYER,
+  ENEMY,
+  PLAYER_ATTACK,
+  ENEMY_ATTACK,
+  TRIGGER,
+  GROUND
+};
 
 struct RectangleHitbox;
 

@@ -57,6 +57,13 @@ Texture2D gPlayerCrouchWalkTexture;
 Texture2D gPlayerAttackTexture;
 Texture2D gPlayerRollTexture;
 std::unique_ptr<PlayerAtlas> gCatAtlas;
+Texture2D gBossIdleTexture;
+Texture2D gBossWalkTexture;
+Texture2D gBossRunTexture;
+Texture2D gBossAttack1Texture;
+Texture2D gBossAttack2Texture;
+Texture2D gBossAttack3Texture;
+std::unique_ptr<BossAtlas> gBossAtlas;
 Texture2D gMenuTexture;
 Texture2D gSelectPlayTexture;
 Texture2D gSelectExitTexture;
@@ -140,6 +147,21 @@ void init() {
       &gPlayerCrouchWalkTexture,
       &gPlayerAttackTexture,
       &gPlayerRollTexture,
+      12.0
+  );
+  gBossIdleTexture = LoadTexture("assets/sprites/samurai/idle.png");
+  gBossWalkTexture = LoadTexture("assets/sprites/samurai/walk.png");
+  gBossRunTexture = LoadTexture("assets/sprites/samurai/run.png");
+  gBossAttack1Texture = LoadTexture("assets/sprites/samurai/attack1.png");
+  gBossAttack2Texture = LoadTexture("assets/sprites/samurai/attack2.png");
+  gBossAttack3Texture = LoadTexture("assets/sprites/samurai/attack3.png");
+  gBossAtlas = std::make_unique<BossAtlas>(
+      &gBossIdleTexture,
+      &gBossWalkTexture,
+      &gBossRunTexture,
+      &gBossAttack1Texture,
+      &gBossAttack2Texture,
+      &gBossAttack3Texture,
       12.0
   );
   gMenuTexture = LoadTexture("assets/sprites/main-menu.png");
@@ -233,6 +255,13 @@ void shutdown() {
   UnloadTexture(gSelectExitTexture);
   UnloadTexture(gSelectPlayTexture);
   UnloadTexture(gMenuTexture);
+  gBossAtlas.reset();
+  UnloadTexture(gBossAttack3Texture);
+  UnloadTexture(gBossAttack2Texture);
+  UnloadTexture(gBossAttack1Texture);
+  UnloadTexture(gBossRunTexture);
+  UnloadTexture(gBossWalkTexture);
+  UnloadTexture(gBossIdleTexture);
   gCatAtlas.reset();
   UnloadTexture(gPlayerRollTexture);
   UnloadTexture(gPlayerAttackTexture);

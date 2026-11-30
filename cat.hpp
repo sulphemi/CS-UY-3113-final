@@ -524,6 +524,139 @@ struct Player : public Entity {
 
 extern std::unique_ptr<PlayerAtlas> gCatAtlas;
 
+enum BossState : unsigned char {
+  BOSS_IDLE,
+  BOSS_WALK,
+  BOSS_RUN,
+  BOSS_ATTACK1,
+  BOSS_ATTACK2,
+  BOSS_ATTACK3,
+  BOSS_COUNT
+};
+
+struct BossAtlas : public Renderable {
+  static constexpr int IDLE_FRAMES = 10;
+  static constexpr int WALK_FRAMES = 12;
+  static constexpr int RUN_FRAMES = 16;
+  static constexpr int ATTACK1_FRAMES = 7;
+  static constexpr int ATTACK2_FRAMES = 7;
+  static constexpr int ATTACK3_FRAMES = 6;
+
+  std::array<std::unique_ptr<AnimatedSprite>, BossState::BOSS_COUNT> mSprites;
+  BossState mCurrentState = BossState::BOSS_IDLE;
+  bool mFacingRight = false;
+
+  BossAtlas(
+      const Texture2D* idleTexture,
+      const Texture2D* walkTexture,
+      const Texture2D* runTexture,
+      const Texture2D* attack1Texture,
+      const Texture2D* attack2Texture,
+      const Texture2D* attack3Texture,
+      double fps = 12.0
+  ) :
+      Renderable(idleTexture) {
+    mSprites[BossState::BOSS_IDLE] = std::make_unique<AnimatedSprite>(
+        idleTexture, IDLE_FRAMES, fps, true, Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_WALK] = std::make_unique<AnimatedSprite>(
+        walkTexture, WALK_FRAMES, fps, true, Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_RUN] = std::make_unique<AnimatedSprite>(
+        runTexture, RUN_FRAMES, fps, true, Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_ATTACK1] = std::make_unique<AnimatedSprite>(
+        attack1Texture,
+        ATTACK1_FRAMES,
+        fps,
+        false,
+        Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_ATTACK2] = std::make_unique<AnimatedSprite>(
+        attack2Texture,
+        ATTACK2_FRAMES,
+        fps,
+        false,
+        Vector2{.x = 0.0f, .y = 32.0f}
+    );
+    mSprites[BossState::BOSS_ATTACK3] = std::make_unique<AnimatedSprite>(
+        attack3Texture,
+        ATTACK3_FRAMES,
+        fps,
+        false,
+        Vector2{.x = 0.0f, .y = 32.0f}
+    );
+  }
+
+  void setState(BossState state, bool facingRight = false) {
+    mFacingRight = facingRight;
+    if (mCurrentState != state) {
+      mCurrentState = state;
+      AnimatedSprite* sprite = mSprites[state].get();
+      if (sprite) {
+        sprite->mCurrentFrame = 0;
+        sprite->mElapsedTime = 0.0;
+      }
+    }
+  }
+
+  void tick(double deltaTime) override {
+    AnimatedSprite* sprite = mSprites[mCurrentState].get();
+    if (sprite) {
+      sprite->tick(deltaTime);
+    }
+  }
+
+  void render(
+      Vector2 renderLocation = {.x = 0.0f, .y = 0.0f},
+      Vector2 scale = {.x = 1.0f, .y = 1.0f},
+      bool mirror = false
+  ) const override {
+    const AnimatedSprite* sprite = mSprites[mCurrentState].get();
+    if (!sprite) return;
+    sprite->render(renderLocation, scale, mirror || !mFacingRight);
+  }
+};
+
+extern std::unique_ptr<BossAtlas> gBossAtlas;
+
+struct Boss1 : public Entity {
+  BossAtlas* mBossAtlas = nullptr;
+  bool mFacingRight = false;
+
+  Boss1(Vector2 position = {.x = 150.0f, .y = 60.0f}) :
+      Entity(
+          position,
+          nullptr,
+          std::make_unique<RectangleHitbox>(
+              Vector2{.x = 18.0f, .y = 32.0f},
+              Vector2{.x = -4.0f, .y = 8.0f},
+              HitboxType::ENEMY
+          )
+      ),
+      mBossAtlas(gBossAtlas.get()) {}
+
+  void tick(double deltaTime) override {
+    if (mBossAtlas) {
+      mBossAtlas->tick(deltaTime);
+    }
+  }
+
+  void render(double /*deltaTime*/) override {
+    if (mBossAtlas) {
+      mBossAtlas->render(
+          {.x = mPosition.x - 48.0f, .y = mPosition.y - 24.0f},
+          {.x = 1.0f, .y = 1.0f}
+      );
+    }
+#ifdef DEBUG
+    if (mHitbox) {
+      mHitbox->render(mPosition);
+    }
+#endif
+  }
+};
+
 extern Scene* gCurrentScene;
 extern Texture2D gFolderTexture;
 extern Texture2D gFileTexture;
@@ -559,6 +692,7 @@ struct Goal : public Entity {
 struct GameLevel : Scene {
   std::vector<Platform> mPlatforms;
   Player mPlayer;
+  std::unique_ptr<Boss1> mBoss;
   Vector2 mSpawnPosition;
   float mFallBoundary;
 
@@ -591,6 +725,7 @@ struct GameLevel : Scene {
     mPlayer.mPosition = mSpawnPosition;
     mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
     mPlayer.mIsGrounded = false;
+    mBoss = std::make_unique<Boss1>(Vector2{.x = 150.0f, .y = 60.0f});
   }
 
   void processInput(float /*deltaTime*/) override { mPlayer.processInput(); }
@@ -604,10 +739,16 @@ struct GameLevel : Scene {
     if (mPlayer.mPlayerAtlas) {
       mPlayer.mPlayerAtlas->tick(deltaTime);
     }
+    if (mBoss) {
+      mBoss->tick(deltaTime);
+    }
   }
 
   void render() override {
     ClearBackground(mBackgroundColor);
+    if (mBoss) {
+      mBoss->render(0.0);
+    }
     const RectangleHitbox* hitbox = mPlayer.getHitbox();
     if (mPlayer.mPlayerAtlas) {
       const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 7.0f;

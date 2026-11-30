@@ -42,6 +42,51 @@ void drawRectangle(Vector2 topRight, Vector2 wh, Color color) {
   );
 }
 
+void drawText(
+    std::string_view text, Color color, Vector2 position, float scale
+) {
+  constexpr int COLS = 16;
+  constexpr int ROWS = 6;
+  const float cellW = static_cast<float>(gFontTexture.width) / COLS;
+  const float cellH = static_cast<float>(gFontTexture.height) / ROWS;
+
+  float cursorX = position.x;
+  float cursorY = position.y;
+  for (char c : text) {
+    if (c == '\n') {
+      cursorX = position.x;
+      cursorY += cellH * scale;
+      continue;
+    }
+    if (c < 32 || c > 126) {
+      cursorX += cellW * scale;
+      continue;
+    }
+    const int idx = c - 32;
+    const int col = idx % COLS;
+    const int row = idx / COLS;
+    DrawTexturePro(
+        gFontTexture,
+        Rectangle{
+            .x = col * cellW,
+            .y = row * cellH,
+            .width = cellW,
+            .height = cellH,
+        },
+        Rectangle{
+            .x = cursorX,
+            .y = cursorY,
+            .width = cellW * scale,
+            .height = cellH * scale,
+        },
+        Vector2{.x = 0.0f, .y = 0.0f},
+        0.0f,
+        color
+    );
+    cursorX += cellW * scale;
+  }
+}
+
 bool Entity::isCollidingWith(const Entity& other) const {
   return mHitbox && other.mHitbox &&
          mHitbox->isColliding(mPosition, *other.mHitbox, other.mPosition);

@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "hitbox.hpp"
@@ -30,6 +31,16 @@ float randf(float min, float max);
 
 // ditto, for int in [min, max]
 int randi(int min, int max);
+
+extern Texture2D gPixelTexture;
+extern Texture2D gFontTexture;
+void drawRectangle(Vector2 topRight, Vector2 wh, Color color);
+void drawText(
+    std::string_view text,
+    Color color,
+    Vector2 position = {.x = 0.0f, .y = 0.0f},
+    float scale = 1.0f
+);
 
 struct Renderable {
   const Texture2D* mTexture;

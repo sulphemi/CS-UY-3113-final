@@ -45,10 +45,10 @@ void RectangleHitbox::render(Vector2 pos) const {
   }
 
   DrawRectangleLines(
-      static_cast<int>(pos.x + mOffset.x - mDim.x / 2.0f),
-      static_cast<int>(pos.y + mOffset.y - mDim.y / 2.0f),
-      static_cast<int>(mDim.x),
-      static_cast<int>(mDim.y),
+      static_cast<int>(std::round(pos.x + mOffset.x - mDim.x / 2.0f)),
+      static_cast<int>(std::round(pos.y + mOffset.y - mDim.y / 2.0f)),
+      static_cast<int>(mDim.x) + 1,
+      static_cast<int>(mDim.y) + 1,
       drawColor
   );
 }

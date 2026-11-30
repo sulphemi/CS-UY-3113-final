@@ -2,4 +2,7 @@
 - add a jump buffer
 
 credits:
-https://pixabay.com/sound-effects/film-special-effects-classic-punch-impact-352711/
+hit.mp3: https://pixabay.com/sound-effects/film-special-effects-classic-punch-impact-352711/
+air-swing.ogg: https://pixabay.com/sound-effects/film-special-effects-sword-air-swing-2-437695/
+sword-swing: https://pixabay.com/sound-effects/film-special-effects-sword-sound-2-36274/
+hurt: https://pixabay.com/sound-effects/film-special-effects-retro-hurt-2-236675/

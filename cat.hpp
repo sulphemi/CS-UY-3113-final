@@ -767,18 +767,18 @@ struct BossAtlas : public Renderable {
 extern std::unique_ptr<BossAtlas> gBossAtlas;
 
 struct Boss1 : public PhysicsEntity {
-  static constexpr float ATTACK_RANGE = 37.0f;
+  static constexpr float ATTACK_RANGE = 35.0f;
   static constexpr float DASH_MIN_RANGE = 200.0f;
   static constexpr float WALK_SPEED = 45.0f;
   static constexpr float RUN_SPEED = 175.0f;
-  static constexpr float IDLE_MIN_DURATION = 1.0f;
-  static constexpr float IDLE_MAX_DURATION = 3.0f;
+  static constexpr float IDLE_MIN_DURATION = 0.3f;
+  static constexpr float IDLE_MAX_DURATION = 1.0f;
   static constexpr int DASH_TELEPORT_FRAME = 4;
   static constexpr float DASH_DURATION = 8.0f / 12.0f;
   static constexpr float ATTACK1_DURATION = 7.0f / 12.0f;
   static constexpr float ATTACK2_DURATION = 7.0f / 12.0f;
   static constexpr float ATTACK3_DURATION = 6.0f / 12.0f;
-  static constexpr float ATTACK_TELEGRAPH_DURATION = 0.4f;
+  static constexpr float ATTACK_TELEGRAPH_DURATION = 0.3f;
 
   enum BossBehaviorState : unsigned char {
     BEHAVIOR_IDLE,

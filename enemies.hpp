@@ -58,7 +58,7 @@ struct BossAtlas : public Renderable {
 
 struct Boss1 : public PhysicsEntity {
   static constexpr float ATTACK_RANGE = 35.0f;
-  static constexpr float DASH_MIN_RANGE = 100.0f;
+  static constexpr float DASH_MIN_RANGE = 150.0f;
   static constexpr float WALK_SPEED = 45.0f;
   static constexpr float RUN_SPEED = 175.0f;
   static constexpr float IDLE_MIN_DURATION = 0.3f;
@@ -121,4 +121,3 @@ struct Boss2 : public PhysicsEntity {
   void tick(double deltaTime) override;
   void render(double deltaTime, const GameContext& ctx) override;
 };
-

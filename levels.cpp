@@ -760,6 +760,7 @@ void LevelDomainExp1::renderRoomExtras() const {
 void LevelDomainExp2::initialise() {
   GameLevel::initialise();
   mPlasmaTime = 0.0f;
+  mSlashes.clear();
 }
 
 void LevelDomainExp2::defeatEnemy(size_t index) {
@@ -768,9 +769,55 @@ void LevelDomainExp2::defeatEnemy(size_t index) {
   mCtx.triggerWin();
 }
 
+void LevelDomainExp2::spawnDashAttackSlashes(float startX, float range) {
+  if (mPlatforms.empty()) return;
+  const Platform& floor = mPlatforms[0];
+  const float platTop =
+      floor.mPosition.y + floor.mHitbox.mOffset.y - floor.mHitbox.mDim.y / 2.0f;
+
+  // Spawn warning signs evenly in front of the boss across DASH_ATTACK_RANGE
+  const float step = range / static_cast<float>(DASH_ATTACK_SLASH_COUNT);
+  for (int i = 0; i < DASH_ATTACK_SLASH_COUNT; i++) {
+    const float spawnX = startX + step * (static_cast<float>(i) + 0.5f);
+    const float sign = (randi(0, 1) == 0) ? -1.0f : 1.0f;
+    const float rotationDeg = sign * randf(SLASH_MIN_ANGLE, SLASH_MAX_ANGLE);
+    mSlashes.emplace_back(
+        Vector2{.x = spawnX, .y = platTop}, rotationDeg, &mCtx.mWarningTexture
+    );
+  }
+}
+
 void LevelDomainExp2::update(float deltaTime) {
   mPlasmaTime += deltaTime;
   GameLevel::update(deltaTime);
+
+  for (size_t i = 0; i < mSlashes.size();) {
+    mSlashes[i].update(deltaTime, mCtx);
+    if (!mSlashes[i].mHasHitPlayer && mSlashes[i].hasActiveHurtbox() &&
+        !mPlayer.mInvunerable && mPlayer.mHitbox) {
+      const RotatedRectangleHitbox hurtbox = mSlashes[i].getHurtbox();
+      if (hurtbox.isColliding(
+              mSlashes[i].mPosition, *mPlayer.mHitbox, mPlayer.mPosition
+          )) {
+        mSlashes[i].mHasHitPlayer = true;
+        PlaySound(mCtx.mHurtSound);
+        const float dir =
+            (mPlayer.mPosition.x >= mSlashes[i].mPosition.x) ? 1.0f : -1.0f;
+        mPlayer.takeDamage(dir * 120.0f);
+        mCtx.mGameState.hp--;
+        if (mCtx.mGameState.hp <= 0) {
+          mCtx.mGameState.hp = 0;
+          mCtx.triggerDead();
+          return;
+        }
+      }
+    }
+    if (mSlashes[i].mStage == DiagonalSlash::DONE) {
+      mSlashes.erase(mSlashes.begin() + static_cast<ptrdiff_t>(i));
+    } else {
+      i++;
+    }
+  }
 }
 
 void LevelDomainExp2::updateTransition(float deltaTime) {
@@ -801,4 +848,10 @@ void LevelDomainExp2::renderBackground() const {
       WHITE
   );
   mCtx.mPlasmaShader.end();
+}
+
+void LevelDomainExp2::renderRoomExtras() const {
+  for (const DiagonalSlash& slash : mSlashes) {
+    slash.render(mCtx.mPixelTexture);
+  }
 }

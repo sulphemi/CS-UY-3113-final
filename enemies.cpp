@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "context.hpp"
+#include "levels.hpp"
 #include "utils.hpp"
 
 BossAtlas::BossAtlas(
@@ -293,7 +294,8 @@ Boss2::Boss2(BossAtlas* atlas, Vector2 position) :
             HitboxType::ENEMY
         )
     ),
-    mBossAtlas(atlas) {
+    mBossAtlas(atlas),
+    mCenterX(position.x) {
   mMaxHp = BOSS2_MAX_HP;
   mHp = mMaxHp;
   enterIdle();
@@ -301,17 +303,64 @@ Boss2::Boss2(BossAtlas* atlas, Vector2 position) :
 
 void Boss2::enterIdle() {
   mBehaviorState = BEHAVIOR_IDLE;
-  mStateTimer = 0.0f;
+  mStateTimer = IDLE_DURATION;
   mVelocity.x = 0.0f;
+  mPosition.x = mCenterX;
   if (mBossAtlas) {
     mBossAtlas->setState(BOSS_IDLE, mFacingRight);
   }
 }
 
+void Boss2::enterAttack() {
+  mBehaviorState = BEHAVIOR_ATTACK;
+  mAttackPhase = ATTACK_DASH_OUT;
+  mStateTimer = DASH_ANIM_DURATION;
+  mVelocity.x = 0.0f;
+  if (mBossAtlas) {
+    mBossAtlas->setState(BOSS_DASH, mFacingRight);
+    if (mBossAtlas->mSprites[BOSS_DASH]) {
+      mBossAtlas->mSprites[BOSS_DASH]->mCurrentFrame = 0;
+      mBossAtlas->mSprites[BOSS_DASH]->mElapsedTime = 0.0;
+    }
+  }
+}
+
+void Boss2::startDashAttack(GameContext& ctx) {
+  mCurrentAttack = DASH_ATTACK;
+  mAttackPhase = ATTACK_ACTIVE;
+  mStateTimer = DASH_ATTACK_WINDUP;
+  mDashAttackTeleported = false;
+  mAttackHitboxSpawned = false;
+  mAttacks.clear();
+
+  // Step 1: Teleport to the left edge of the platform and face right
+  float leftEdgeX = -144.0f;
+  if (auto* level = dynamic_cast<LevelDomainExp2*>(ctx.mCurrentScene)) {
+    if (!level->mPlatforms.empty()) {
+      const Platform& floor = level->mPlatforms[0];
+      leftEdgeX = floor.mPosition.x + floor.mHitbox.mOffset.x -
+                  floor.mHitbox.mDim.x / 2.0f + 16.0f;
+    }
+    // Spawn warning signs in front of the boss within DASH_ATTACK_RANGE
+    level->spawnDashAttackSlashes(leftEdgeX, DASH_ATTACK_RANGE);
+  }
+
+  mPosition.x = leftEdgeX;
+  mFacingRight = true;
+
+  // Hold the first frame of ATTACK1 for 2 seconds while warning signs blink
+  if (mBossAtlas) {
+    mBossAtlas->setState(BOSS_ATTACK1, mFacingRight);
+    if (mBossAtlas->mSprites[BOSS_ATTACK1]) {
+      mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame = 0;
+      mBossAtlas->mSprites[BOSS_ATTACK1]->mElapsedTime = 0.0;
+    }
+  }
+}
+
 void Boss2::onHit(float /*knockbackDir*/, GameContext& ctx) {
   PlaySound(ctx.mSwordClashSound);
-  mBehaviorState = BEHAVIOR_BLOCK;
-  mStateTimer = BLOCK_DURATION;
+  mBlockVisualTimer = BLOCK_DURATION;
   if (mBossAtlas) {
     mBossAtlas->setState(BOSS_BLOCK, mFacingRight);
     if (mBossAtlas->mSprites[BOSS_BLOCK]) {
@@ -322,22 +371,101 @@ void Boss2::onHit(float /*knockbackDir*/, GameContext& ctx) {
 }
 
 void Boss2::updateBehavior(
-    float deltaTime, Vector2 playerPos, GameContext& /*ctx*/
+    float deltaTime, Vector2 playerPos, GameContext& ctx
 ) {
-  mFacingRight = (playerPos.x - mPosition.x) >= 0.0f;
   mVelocity.x = 0.0f;
+  if (mBlockVisualTimer > 0.0f) {
+    mBlockVisualTimer -= deltaTime;
+  }
 
   switch (mBehaviorState) {
     case BEHAVIOR_IDLE: {
+      mFacingRight = (playerPos.x - mPosition.x) >= 0.0f;
       if (mBossAtlas) {
-        mBossAtlas->setState(BOSS_IDLE, mFacingRight);
+        mBossAtlas->setState(
+            mBlockVisualTimer > 0.0f ? BOSS_BLOCK : BOSS_IDLE, mFacingRight
+        );
+      }
+      mStateTimer -= deltaTime;
+      if (mStateTimer <= 0.0f) {
+        mBlockVisualTimer = 0.0f;
+        enterAttack();
       }
       break;
     }
-    case BEHAVIOR_BLOCK: {
-      mStateTimer -= deltaTime;
-      if (mStateTimer <= 0.0f) {
-        enterIdle();
+    case BEHAVIOR_ATTACK: {
+      switch (mAttackPhase) {
+        case ATTACK_DASH_OUT: {
+          // Play the first 2 frames of the dash animation, then pick an attack
+          mStateTimer -= deltaTime;
+          if (mStateTimer <= 0.0f) {
+            // Only DASH_ATTACK is available for now
+            startDashAttack(ctx);
+          }
+          break;
+        }
+        case ATTACK_ACTIVE: {
+          if (mCurrentAttack == DASH_ATTACK) {
+            if (!mDashAttackTeleported) {
+              // Hold the first frame of ATTACK1 during the 2-second windup
+              if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK1]) {
+                mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame = 0;
+                mBossAtlas->mSprites[BOSS_ATTACK1]->mElapsedTime = 0.0;
+              }
+              mStateTimer -= deltaTime;
+              if (mStateTimer <= 0.0f) {
+                // Step 2: Teleport forward DASH_ATTACK_RANGE; the warning
+                // signs spawned in Step 1 transition into active slashes at
+                // 2.0s, and the boss finishes playing ATTACK1 before dashing
+                // back
+                mDashAttackTeleported = true;
+                mPosition.x += DASH_ATTACK_RANGE;
+                mStateTimer =
+                    static_cast<float>(BossAtlas::ATTACK1_FRAMES - 1) / 12.0f;
+              }
+            } else {
+              if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK1]) {
+                const int frame =
+                    mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame;
+                if (!mAttackHitboxSpawned && frame >= 3) {
+                  mAttackHitboxSpawned = true;
+                  PlaySound(ctx.mSwordSwingSound);
+                  mAttacks.clear();
+                  mAttacks.emplace_back(
+                      Vector2{.x = 44.0f, .y = 28.0f},
+                      Vector2{.x = mFacingRight ? 18.0f : -22.0f, .y = 6.0f},
+                      HitboxType::ENEMY_ATTACK
+                  );
+                }
+                if (frame > 5) {
+                  mAttacks.clear();
+                }
+              }
+              mStateTimer -= deltaTime;
+              if (mStateTimer <= 0.0f) {
+                mAttacks.clear();
+                mAttackPhase = ATTACK_DASH_RETURN;
+                mStateTimer = DASH_ANIM_DURATION;
+                if (mBossAtlas) {
+                  mBossAtlas->setState(BOSS_DASH, mFacingRight);
+                  if (mBossAtlas->mSprites[BOSS_DASH]) {
+                    mBossAtlas->mSprites[BOSS_DASH]->mCurrentFrame = 0;
+                    mBossAtlas->mSprites[BOSS_DASH]->mElapsedTime = 0.0;
+                  }
+                }
+              }
+            }
+          }
+          break;
+        }
+        case ATTACK_DASH_RETURN: {
+          // Play the first 2 frames of the dash animation, then return to idle
+          mStateTimer -= deltaTime;
+          if (mStateTimer <= 0.0f) {
+            enterIdle();
+          }
+          break;
+        }
       }
       break;
     }

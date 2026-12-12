@@ -88,7 +88,7 @@ struct DiagonalSlash {
   static constexpr float WINDUP_WIDTH = 1.0f;
   static constexpr float MAX_ACTIVE_WIDTH = 10.0f;
   static constexpr float MIN_HURTBOX_WIDTH = 2.0f;
-  static constexpr float SLASH_LENGTH = 400.0f;
+  static constexpr float SLASH_LENGTH = 900.0f;
 
   Vector2 mPosition;
   float mRotationDeg;
@@ -154,15 +154,22 @@ struct LevelDomainExp1 : public TimedGameLevel {
 };
 
 struct LevelDomainExp2 : public GameLevel {
+  static constexpr int DASH_ATTACK_SLASH_COUNT = 4;
+  static constexpr float SLASH_MIN_ANGLE = 15.0f;
+  static constexpr float SLASH_MAX_ANGLE = 45.0f;
+
   float mPlasmaTime = 0.0f;
+  std::vector<DiagonalSlash> mSlashes;
 
   using GameLevel::GameLevel;
 
   void initialise() override;
   void defeatEnemy(size_t index) override;
+  void spawnDashAttackSlashes(float startX, float range);
   void update(float deltaTime) override;
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;
+  void renderRoomExtras() const override;
   float getCameraZoom() const override { return SCREEN_SCALE; }
   bool getCameraBounds(Rectangle& outBounds) const override {
     outBounds = {.x = -320.0f, .y = -180.0f, .width = 640.0f, .height = 360.0f};

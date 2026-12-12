@@ -532,10 +532,24 @@ void Boss2::updateBehavior(
                   mBossAtlas->mSprites[state]->mCurrentFrame = frame;
                   mBossAtlas->mSprites[state]->mElapsedTime = 0.0;
                 }
+                mAttacks.clear();
+                mAttacks.emplace_back(
+                    Vector2{.x = 44.0f, .y = 28.0f},
+                    Vector2{.x = mFacingRight ? 18.0f : -22.0f, .y = 6.0f},
+                    HitboxType::ENEMY_ATTACK
+                );
               }
             }
 
+            if (mBossAtlas &&
+                mBossAtlas->mSprites[mBossAtlas->mCurrentState] &&
+                mBossAtlas->mSprites[mBossAtlas->mCurrentState]->mCurrentFrame >
+                    5) {
+              mAttacks.clear();
+            }
+
             if (mStateTimer <= 0.0f && mSlashActivationTimes.empty()) {
+              mAttacks.clear();
               mAttackPhase = ATTACK_DASH_RETURN;
               mStateTimer = DASH_ANIM_DURATION;
               if (mBossAtlas) {

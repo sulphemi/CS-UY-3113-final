@@ -1,6 +1,7 @@
 #include "enemies.hpp"
 
 #include <cmath>
+#include <utility>
 
 #include "context.hpp"
 #include "levels.hpp"
@@ -358,6 +359,39 @@ void Boss2::startDashAttack(GameContext& ctx) {
   }
 }
 
+void Boss2::startShingShingShing(GameContext& ctx) {
+  mCurrentAttack = SHING_SHING_SHING;
+  mAttackPhase = ATTACK_ACTIVE;
+  mStateTimer = SHING_ATTACK_DURATION;
+  mAttackElapsed = 0.0f;
+  mSlashSpawnTimer = 0.0f;
+  mFirstSlashActivated = false;
+  mSlashAnimIndex = 0;
+  while (!mSlashActivationTimes.empty()) {
+    mSlashActivationTimes.pop();
+  }
+
+  // Stand on the right edge of the platform facing left
+  float rightEdgeX = 144.0f;
+  if (auto* level = dynamic_cast<LevelDomainExp2*>(ctx.mCurrentScene)) {
+    if (!level->mPlatforms.empty()) {
+      const Platform& floor = level->mPlatforms[0];
+      rightEdgeX = floor.mPosition.x + floor.mHitbox.mOffset.x +
+                   floor.mHitbox.mDim.x / 2.0f - 16.0f;
+    }
+  }
+  mPosition.x = rightEdgeX;
+  mFacingRight = false;
+
+  if (mBossAtlas) {
+    mBossAtlas->setState(BOSS_ATTACK3, mFacingRight);
+    if (mBossAtlas->mSprites[BOSS_ATTACK3]) {
+      mBossAtlas->mSprites[BOSS_ATTACK3]->mCurrentFrame = 0;
+      mBossAtlas->mSprites[BOSS_ATTACK3]->mElapsedTime = 0.0;
+    }
+  }
+}
+
 void Boss2::onHit(float /*knockbackDir*/, GameContext& ctx) {
   if (mBehaviorState != BEHAVIOR_IDLE) return;
   PlaySound(ctx.mSwordClashSound);
@@ -400,8 +434,9 @@ void Boss2::updateBehavior(
           // play the first 2 frames of the dash animation, then pick an attack
           mStateTimer -= deltaTime;
           if (mStateTimer <= 0.0f) {
-            // only dash attack is available for now
-            startDashAttack(ctx);
+            // Debug: 100% SHING_SHING_SHING (TODO: pick randomly with
+            // DASH_ATTACK)
+            startShingShingShing(ctx);
           }
           break;
         }
@@ -453,6 +488,61 @@ void Boss2::updateBehavior(
                     mBossAtlas->mSprites[BOSS_DASH]->mCurrentFrame = 0;
                     mBossAtlas->mSprites[BOSS_DASH]->mElapsedTime = 0.0;
                   }
+                }
+              }
+            }
+          } else if (mCurrentAttack == SHING_SHING_SHING) {
+            mAttackElapsed += deltaTime;
+            if (!mFirstSlashActivated && mBossAtlas &&
+                mBossAtlas->mSprites[BOSS_ATTACK3]) {
+              mBossAtlas->mSprites[BOSS_ATTACK3]->mCurrentFrame = 0;
+              mBossAtlas->mSprites[BOSS_ATTACK3]->mElapsedTime = 0.0;
+            }
+
+            if (mStateTimer > 0.0f) {
+              mStateTimer -= deltaTime;
+              mSlashSpawnTimer -= deltaTime;
+              if (mSlashSpawnTimer <= 0.0f) {
+                mSlashSpawnTimer += SHING_ATTACK_INTERVAL;
+                if (auto* level =
+                        dynamic_cast<LevelDomainExp2*>(ctx.mCurrentScene)) {
+                  level->spawnSlashAtX(playerPos.x);
+                  mSlashActivationTimes.push(
+                      mAttackElapsed + 0.5f + DiagonalSlash::WINDUP_DURATION
+                  );
+                }
+              }
+            }
+
+            while (!mSlashActivationTimes.empty() &&
+                   mAttackElapsed >= mSlashActivationTimes.front()) {
+              mSlashActivationTimes.pop();
+              mFirstSlashActivated = true;
+              if (mBossAtlas) {
+                static constexpr std::array<std::pair<BossState, int>, 3>
+                    ANIMS = {{
+                        {BOSS_ATTACK3, 2},
+                        {BOSS_ATTACK2, 3},
+                        {BOSS_ATTACK1, 4},
+                    }};
+                const auto [state, frame] = ANIMS[mSlashAnimIndex];
+                mSlashAnimIndex = (mSlashAnimIndex + 1) % 3;
+                mBossAtlas->setState(state, mFacingRight);
+                if (mBossAtlas->mSprites[state]) {
+                  mBossAtlas->mSprites[state]->mCurrentFrame = frame;
+                  mBossAtlas->mSprites[state]->mElapsedTime = 0.0;
+                }
+              }
+            }
+
+            if (mStateTimer <= 0.0f && mSlashActivationTimes.empty()) {
+              mAttackPhase = ATTACK_DASH_RETURN;
+              mStateTimer = DASH_ANIM_DURATION;
+              if (mBossAtlas) {
+                mBossAtlas->setState(BOSS_DASH, mFacingRight);
+                if (mBossAtlas->mSprites[BOSS_DASH]) {
+                  mBossAtlas->mSprites[BOSS_DASH]->mCurrentFrame = 0;
+                  mBossAtlas->mSprites[BOSS_DASH]->mElapsedTime = 0.0;
                 }
               }
             }

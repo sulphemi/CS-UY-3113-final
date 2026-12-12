@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <queue>
 
 #include "entity.hpp"
 #include "raylib.h"
@@ -104,6 +105,8 @@ struct Boss2 : public PhysicsEntity {
   static constexpr float DASH_ANIM_DURATION = 2.0f / 12.0f;
   static constexpr float DASH_ATTACK_WINDUP = 2.0f;
   static constexpr float DASH_ATTACK_RANGE = 200.0f;
+  static constexpr float SHING_ATTACK_DURATION = 5.0f;
+  static constexpr float SHING_ATTACK_INTERVAL = 0.3f;
 
   enum BossBehaviorState : unsigned char {
     BEHAVIOR_IDLE,
@@ -112,6 +115,7 @@ struct Boss2 : public PhysicsEntity {
 
   enum AttackType : unsigned char {
     DASH_ATTACK,
+    SHING_SHING_SHING,
   };
 
   enum AttackPhase : unsigned char {
@@ -130,12 +134,18 @@ struct Boss2 : public PhysicsEntity {
   float mCenterX = 0.0f;
   bool mDashAttackTeleported = false;
   bool mAttackHitboxSpawned = false;
+  float mAttackElapsed = 0.0f;
+  float mSlashSpawnTimer = 0.0f;
+  std::queue<float> mSlashActivationTimes;
+  bool mFirstSlashActivated = false;
+  int mSlashAnimIndex = 0;
 
   Boss2(BossAtlas* atlas, Vector2 position = {.x = 0.0f, .y = 74.0f});
 
   void enterIdle();
   void enterAttack();
   void startDashAttack(GameContext& ctx);
+  void startShingShingShing(GameContext& ctx);
   void onHit(float knockbackDir, GameContext& ctx) override;
   void updateBehavior(
       float deltaTime, Vector2 playerPos, GameContext& ctx

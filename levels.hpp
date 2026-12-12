@@ -1,0 +1,156 @@
+#pragma once
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "entity.hpp"
+#include "player.hpp"
+#include "raylib.h"
+#include "renderable.hpp"
+#include "scene.hpp"
+#include "shaders.hpp"
+
+struct GameLevel : Scene {
+  std::vector<Platform> mPlatforms;
+  Player mPlayer;
+  std::vector<std::unique_ptr<PhysicsEntity>> mEnemies;
+  std::vector<std::unique_ptr<Interactable>> mInteractables;
+  Vector2 mSpawnPosition;
+  float mFallBoundary;
+  const Texture2D* mBgTexture;
+  std::function<void(GameLevel&)> mOnInit;
+
+  GameLevel(
+      GameContext& ctx,
+      std::vector<Platform> platforms,
+      Vector2 spawnPosition,
+      float fallBoundary = 400.0f,
+      const Texture2D* bgTexture = nullptr,
+      std::function<void(GameLevel&)> onInit = nullptr
+  );
+
+  virtual void defeatEnemy(size_t index);
+  void initialise() override;
+  void processInput(float deltaTime) override;
+  void updateTransition(float deltaTime) override;
+  void update(float deltaTime) override;
+  virtual void renderBackground() const;
+  virtual void renderRoomExtras() const {}
+  void render() override;
+  void renderUI() override;
+  void shutdown() override {}
+  const Vector2* getCameraTarget() const override;
+};
+
+struct TimedGameLevel : public GameLevel {
+  Scene* mNextScene = nullptr;
+  float mDuration = 0.0f;
+  TransitionOptions mTransitionOptions = {};
+  float mElapsed = 0.0f;
+  bool mTransitionTriggered = false;
+
+  TimedGameLevel(
+      GameContext& ctx,
+      std::vector<Platform> platforms,
+      Vector2 spawnPosition,
+      float duration,
+      Scene* nextScene,
+      TransitionOptions transitionOptions = {},
+      float fallBoundary = 400.0f,
+      const Texture2D* bgTexture = nullptr,
+      std::function<void(GameLevel&)> onInit = nullptr
+  );
+
+  void initialise() override;
+  void triggerTransition();
+  void tickTimer(float deltaTime);
+  void processInput(float deltaTime) override;
+  void update(float deltaTime) override;
+  void updateTransition(float deltaTime) override;
+};
+
+struct DiagonalSlash {
+  enum Stage : unsigned char { WARNING, WINDUP, ACTIVE, DONE };
+
+  static constexpr float WARNING_DURATION = 2.0f;
+  static constexpr float WINDUP_DURATION = 0.35f;
+  static constexpr float ACTIVE_DURATION = 1.0f;
+  static constexpr float WINDUP_WIDTH = 1.0f;
+  static constexpr float MAX_ACTIVE_WIDTH = 10.0f;
+  static constexpr float MIN_HURTBOX_WIDTH = 2.0f;
+  static constexpr float SLASH_LENGTH = 400.0f;
+
+  Vector2 mPosition;
+  float mRotationDeg;
+  Stage mStage = WARNING;
+  float mStageTimer = 0.0f;
+  bool mHasHitPlayer = false;
+  AnimatedSprite mWarningSprite;
+
+  DiagonalSlash(
+      Vector2 position, float rotationDeg, const Texture2D* warningTexture
+  );
+
+  float currentWidth() const;
+  bool hasActiveHurtbox() const;
+  RotatedRectangleHitbox getHurtbox() const;
+  void update(float deltaTime, GameContext& ctx);
+  void render(const Texture2D& pixelTexture) const;
+};
+
+struct Room2Level : public TimedGameLevel {
+  enum Phase : unsigned char { PHASE_1, PHASE_2 };
+
+  static constexpr float PHASE_2_START_TIME = 31.0f;
+  static constexpr float INITIAL_SLASH_COOLDOWN = 2.0f;
+  static constexpr float SLASH_COOLDOWN = 3.0f;
+  static constexpr float TRIPLET_INTERVAL = 0.1f;
+  static constexpr int MIN_SLASH_BURST = 3;
+  static constexpr int MAX_SLASH_BURST = 6;
+  static constexpr float SLASH_MIN_ANGLE = 12.0f;
+  static constexpr float SLASH_MAX_ANGLE = 24.0f;
+  static constexpr float SLASH_MIN_SPACING = 40.0f;
+  static constexpr float SLASH_CUTOFF_MARGIN = 3.0f;
+  static constexpr float AURA_MAX_STARTUP = 3.2f;
+  static constexpr float AURA_STARTUP_SPEED = 2.4f;
+  static constexpr float AURA_MAX_DIST = 320.0f;
+  static constexpr float AURA_MAX_PUSH = 65.0f;
+  static constexpr float AURA_MIN_PUSH = 15.0f;
+
+  Phase mPhase = PHASE_1;
+  Vector2 mBossPosition = {.x = 0.0f, .y = 74.0f};
+  std::unique_ptr<AnimatedSprite> mBossIdleSprite;
+  float mAuraTime = 0.0f;
+  float mAuraStartup = -0.15f;
+  std::vector<DiagonalSlash> mSlashes;
+  float mNextTripletTime = INITIAL_SLASH_COOLDOWN;
+  int mTripletRemaining = 0;
+  float mTripletTimer = 0.0f;
+  std::vector<float> mTripletUsedX;
+
+  using TimedGameLevel::TimedGameLevel;
+
+  void initialise() override;
+  void enterPhase2();
+  void spawnSlashInTriplet();
+  void updatePhase1Slashes(float deltaTime, bool checkPlayerHit);
+  void updatePhase2Effects(float deltaTime);
+  void applyAuraPush();
+  void update(float deltaTime) override;
+  void updateTransition(float deltaTime) override;
+  void renderBackground() const override;
+  void renderRoomExtras() const override;
+};
+
+struct Room3Level : public GameLevel {
+  float mPlasmaTime = 0.0f;
+
+  using GameLevel::GameLevel;
+
+  void initialise() override;
+  void defeatEnemy(size_t index) override;
+  void update(float deltaTime) override;
+  void updateTransition(float deltaTime) override;
+  void renderBackground() const override;
+};
+

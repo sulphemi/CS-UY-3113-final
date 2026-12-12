@@ -1,12 +1,7 @@
 #include "entity.hpp"
 
+#include "context.hpp"
 #include "utils.hpp"
-
-Renderable::Renderable(const Texture2D* texture, Vector2 origin) :
-    mTexture(texture),
-    mOrigin(origin) {}
-
-void Renderable::tick(double deltaTime) {}
 
 Entity::Entity(
     Vector2 position,
@@ -23,90 +18,173 @@ void Entity::tick(double deltaTime) {
   if (mSprite) mSprite->tick(deltaTime);
 }
 
-void Entity::render(double deltaTime) {
+void Entity::render(double /*deltaTime*/, const GameContext& /*ctx*/) {
   if (mSprite) mSprite->render(mPosition, mScale);
-}
-
-void drawRectangle(Vector2 topRight, Vector2 wh, Color color) {
-  DrawTexturePro(
-      gPixelTexture,
-      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
-      Rectangle{
-          .x = topRight.x - wh.x,
-          .y = topRight.y,
-          .width = wh.x,
-          .height = wh.y,
-      },
-      Vector2{.x = 0.0f, .y = 0.0f},
-      0.0f,
-      color
-  );
-}
-
-void drawRotatedRectangle(
-    Vector2 center, Vector2 wh, float rotationDeg, Color color
-) {
-  DrawTexturePro(
-      gPixelTexture,
-      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
-      Rectangle{
-          .x = center.x,
-          .y = center.y,
-          .width = wh.x,
-          .height = wh.y,
-      },
-      Vector2{.x = wh.x / 2.0f, .y = wh.y / 2.0f},
-      rotationDeg,
-      color
-  );
-}
-
-void drawText(
-    std::string_view text, Color color, Vector2 position, float scale
-) {
-  constexpr int COLS = 32;
-  constexpr int ROWS = 3;
-  const float cellW = static_cast<float>(gFontTexture.width) / COLS;
-  const float cellH = static_cast<float>(gFontTexture.height) / ROWS;
-
-  float cursorX = position.x;
-  float cursorY = position.y;
-  for (char c : text) {
-    if (c == '\n') {
-      cursorX = position.x;
-      cursorY += cellH * scale;
-      continue;
-    }
-    if (c <= 32 || c > 126) {
-      cursorX += cellW * scale;
-      continue;
-    }
-    const int idx = c - 32;
-    const int col = idx % COLS;
-    const int row = idx / COLS;
-    DrawTexturePro(
-        gFontTexture,
-        Rectangle{
-            .x = col * cellW,
-            .y = row * cellH,
-            .width = cellW,
-            .height = cellH,
-        },
-        Rectangle{
-            .x = cursorX,
-            .y = cursorY,
-            .width = cellW * scale,
-            .height = cellH * scale,
-        },
-        Vector2{.x = 0.0f, .y = 0.0f},
-        0.0f,
-        color
-    );
-    cursorX += cellW * scale;
-  }
 }
 
 bool Entity::isCollidingWith(const Entity& other) const {
   return mHitbox && other.mHitbox &&
          mHitbox->isColliding(mPosition, *other.mHitbox, other.mPosition);
+}
+
+Platform::Platform(Vector2 position, Vector2 dim) :
+    mPosition(position),
+    mHitbox(dim) {}
+
+bool PhysicsEntity::takeDamage(int amount) {
+  mHp -= amount;
+  if (mHp < 0) mHp = 0;
+  return mHp <= 0;
+}
+
+void PhysicsEntity::onHit(float knockbackDir, GameContext& ctx) {
+  PlaySound(ctx.mHitSound);
+  applyKnockback(knockbackDir * 120.0f);
+}
+
+const RectangleHitbox* PhysicsEntity::getHitbox() const {
+  return static_cast<const RectangleHitbox*>(mHitbox.get());
+}
+
+void PhysicsEntity::checkCollisionY(const std::vector<Platform>& platforms) {
+  const RectangleHitbox* hitbox = getHitbox();
+  if (!hitbox) return;
+  const float halfH = hitbox->mDim.y / 2.0f;
+
+  for (const Platform& platform : platforms) {
+    if (hitbox->isColliding(mPosition, platform.mHitbox, platform.mPosition)) {
+      if (mVelocity.y > 0.0f) {
+        const float platformTop = platform.mPosition.y +
+                                  platform.mHitbox.mOffset.y -
+                                  platform.mHitbox.mDim.y / 2.0f;
+        mPosition.y = platformTop - hitbox->mOffset.y - halfH;
+        mVelocity.y = 0.0f;
+        mIsGrounded = true;
+      } else if (mVelocity.y < 0.0f) {
+        const float platformBottom = platform.mPosition.y +
+                                     platform.mHitbox.mOffset.y +
+                                     platform.mHitbox.mDim.y / 2.0f;
+        mPosition.y = platformBottom - hitbox->mOffset.y + halfH;
+        mVelocity.y = 0.0f;
+      }
+    }
+  }
+}
+
+void PhysicsEntity::checkCollisionX(const std::vector<Platform>& platforms) {
+  const RectangleHitbox* hitbox = getHitbox();
+  if (!hitbox) return;
+  const float halfW = hitbox->mDim.x / 2.0f;
+  const float totalVelX =
+      mVelocity.x + mKnockbackVelocityX + mExternalVelocityX;
+
+  for (const Platform& platform : platforms) {
+    if (hitbox->isColliding(mPosition, platform.mHitbox, platform.mPosition)) {
+      if (totalVelX > 0.0f) {
+        const float platformLeft = platform.mPosition.x +
+                                   platform.mHitbox.mOffset.x -
+                                   platform.mHitbox.mDim.x / 2.0f;
+        mPosition.x = platformLeft - hitbox->mOffset.x - halfW;
+        if (mVelocity.x > 0.0f) mVelocity.x = 0.0f;
+        if (mKnockbackVelocityX > 0.0f) mKnockbackVelocityX = 0.0f;
+      } else if (totalVelX < 0.0f) {
+        const float platformRight = platform.mPosition.x +
+                                    platform.mHitbox.mOffset.x +
+                                    platform.mHitbox.mDim.x / 2.0f;
+        mPosition.x = platformRight - hitbox->mOffset.x + halfW;
+        if (mVelocity.x < 0.0f) mVelocity.x = 0.0f;
+        if (mKnockbackVelocityX < 0.0f) mKnockbackVelocityX = 0.0f;
+      }
+    }
+  }
+}
+
+void PhysicsEntity::applyKnockback(float velocityX) {
+  mKnockbackVelocityX = velocityX;
+}
+
+void PhysicsEntity::updatePhysics(
+    float deltaTime, const std::vector<Platform>& platforms
+) {
+  mIsGrounded = false;
+  mVelocity.y += mGravity * deltaTime;
+
+  mPosition.y += mVelocity.y * deltaTime;
+  checkCollisionY(platforms);
+
+  mPosition.x +=
+      (mVelocity.x + mKnockbackVelocityX + mExternalVelocityX) * deltaTime;
+  checkCollisionX(platforms);
+
+  if (mKnockbackVelocityX > 0.0f) {
+    mKnockbackVelocityX -= KNOCKBACK_DECAY * deltaTime;
+    if (mKnockbackVelocityX < 0.0f) mKnockbackVelocityX = 0.0f;
+  } else if (mKnockbackVelocityX < 0.0f) {
+    mKnockbackVelocityX += KNOCKBACK_DECAY * deltaTime;
+    if (mKnockbackVelocityX > 0.0f) mKnockbackVelocityX = 0.0f;
+  }
+}
+
+Goal::Goal(
+    Vector2 position,
+    Scene* nextScene,
+    std::unique_ptr<Renderable> sprite,
+    std::unique_ptr<Hitbox> hitbox,
+    Vector2 scale,
+    const Sound* sound
+) :
+    Entity(position, std::move(sprite), std::move(hitbox), scale),
+    mNextScene(nextScene),
+    mSound(sound) {}
+
+void Goal::trigger(GameContext& ctx) const {
+  if (mSound) {
+    PlaySound(*mSound);
+  }
+  if (mNextScene) {
+    ctx.mCurrentScene = mNextScene;
+    ctx.mCurrentScene->initialise();
+  }
+}
+
+Interactable::Interactable(
+    Vector2 position,
+    std::unique_ptr<Renderable> sprite,
+    std::unique_ptr<Hitbox> hitbox,
+    std::function<void()> onInteract
+) :
+    Entity(position, std::move(sprite), std::move(hitbox)),
+    mOnInteract(std::move(onInteract)) {}
+
+void Interactable::checkInteraction(
+    const Entity& player, const GameContext& ctx
+) {
+  mPlayerInRange = isCollidingWith(player);
+  if (mPlayerInRange && !ctx.mDialogue.mJustClosed && IsKeyPressed(KEY_Z) &&
+      mOnInteract) {
+    mOnInteract();
+  }
+}
+
+void Interactable::render(double /*deltaTime*/, const GameContext& ctx) {
+  if (mSprite) {
+    mSprite->render(
+        {.x = mPosition.x - 48.0f, .y = mPosition.y - 24.0f},
+        {.x = 1.0f, .y = 1.0f}
+    );
+  }
+  if (mPlayerInRange) {
+    drawText(
+        ctx.mFontTexture,
+        "Z",
+        WHITE,
+        {.x = mPosition.x - 4.0f, .y = mPosition.y - 36.0f},
+        0.5f
+    );
+  }
+#ifdef DEBUG
+  if (mHitbox) {
+    mHitbox->render(mPosition, ctx.mPixelTexture);
+  }
+#endif
 }

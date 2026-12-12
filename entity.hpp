@@ -1,82 +1,14 @@
 #pragma once
+#include <functional>
 #include <memory>
-#include <string_view>
 #include <vector>
 
 #include "hitbox.hpp"
 #include "raylib.h"
+#include "renderable.hpp"
 
-/* @brief linearly interpolate between two colors
- * @param a first color
- * @param b second color
- * @param t interpolation factor (0.0 -> a, 1.0 -> b)
- * @return the interpolated color
- */
-Color lerpColor(Color a, Color b, float t);
-
-/* @brief clamp a value to a range
- * @param x value to clamp
- * @param min minimum value
- * @param max maximum value
- * @return clamped value
- */
-float clamp(float x, float min, float max);
-
-/* @brief generate a random float in range [min, max]
- * @param min lower bound
- * @param max upper bound
- * @return a random float in range [min, max]
- */
-float randf(float min, float max);
-
-// ditto, for int in [min, max]
-int randi(int min, int max);
-
-extern Texture2D gPixelTexture;
-extern Texture2D gFontTexture;
-void drawRectangle(Vector2 topRight, Vector2 wh, Color color);
-void drawRotatedRectangle(
-    Vector2 center, Vector2 wh, float rotationDeg, Color color
-);
-void drawText(
-    std::string_view text,
-    Color color,
-    Vector2 position = {.x = 0.0f, .y = 0.0f},
-    float scale = 1.0f
-);
-
-struct Renderable {
-  const Texture2D* mTexture;
-  Vector2 mOrigin;
-  Renderable(const Texture2D* texture, Vector2 origin = {.x = 0, .y = 0});
-  virtual ~Renderable() = default;
-  virtual void render(
-      Vector2 renderLocation, Vector2 scale, bool mirror = false
-  ) const = 0;
-  virtual void tick(double deltaTime);
-};
-
-struct Entity;
-
-struct Attack : public RectangleHitbox {
-  std::vector<const Entity*> mHitEntities;
-
-  Attack(
-      Vector2 dim,
-      Vector2 offset = {.x = 0.0f, .y = 0.0f},
-      HitboxType type = HitboxType::PLAYER_ATTACK
-  ) :
-      RectangleHitbox(dim, offset, type) {}
-
-  bool hasHit(const Entity* entity) const {
-    for (const Entity* hit : mHitEntities) {
-      if (hit == entity) return true;
-    }
-    return false;
-  }
-
-  void markHit(const Entity* entity) { mHitEntities.push_back(entity); }
-};
+struct GameContext;
+struct Scene;
 
 struct Entity {
   std::unique_ptr<Renderable> mSprite;
@@ -95,8 +27,69 @@ struct Entity {
   virtual ~Entity() = default;
 
   virtual void tick(double deltaTime);
-
-  virtual void render(double deltaTime);
-
+  virtual void render(double deltaTime, const GameContext& ctx);
   virtual bool isCollidingWith(const Entity& other) const;
+};
+
+struct Platform {
+  Vector2 mPosition;
+  RectangleHitbox mHitbox;
+
+  Platform(Vector2 position, Vector2 dim);
+};
+
+struct PhysicsEntity : public Entity {
+  static constexpr float KNOCKBACK_DECAY = 600.0f;
+
+  Vector2 mVelocity = {.x = 0.0f, .y = 0.0f};
+  float mKnockbackVelocityX = 0.0f;
+  float mExternalVelocityX = 0.0f;
+  bool mIsGrounded = false;
+  float mGravity = 540.0f;
+  int mHp = 1;
+  int mMaxHp = 1;
+
+  using Entity::Entity;
+
+  virtual bool takeDamage(int amount = 1);
+  virtual void onHit(float knockbackDir, GameContext& ctx);
+  const RectangleHitbox* getHitbox() const;
+  void checkCollisionY(const std::vector<Platform>& platforms);
+  void checkCollisionX(const std::vector<Platform>& platforms);
+  void applyKnockback(float velocityX);
+  void updatePhysics(float deltaTime, const std::vector<Platform>& platforms);
+  virtual void updateBehavior(
+      float /*deltaTime*/, Vector2 /*playerPos*/, GameContext& /*ctx*/
+  ) {}
+};
+
+struct Goal : public Entity {
+  Scene* mNextScene;
+  const Sound* mSound;
+
+  Goal(
+      Vector2 position,
+      Scene* nextScene,
+      std::unique_ptr<Renderable> sprite,
+      std::unique_ptr<Hitbox> hitbox = nullptr,
+      Vector2 scale = {.x = 1.0f, .y = 1.0f},
+      const Sound* sound = nullptr
+  );
+
+  void trigger(GameContext& ctx) const;
+};
+
+struct Interactable : public Entity {
+  std::function<void()> mOnInteract;
+  bool mPlayerInRange = false;
+
+  Interactable(
+      Vector2 position,
+      std::unique_ptr<Renderable> sprite,
+      std::unique_ptr<Hitbox> hitbox,
+      std::function<void()> onInteract
+  );
+
+  void checkInteraction(const Entity& player, const GameContext& ctx);
+  void render(double deltaTime, const GameContext& ctx) override;
 };

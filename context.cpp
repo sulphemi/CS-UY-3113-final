@@ -1,0 +1,428 @@
+#include "context.hpp"
+
+#include <vector>
+
+const char* const TITLE = "cat";
+
+void GameContext::playSlashSound() {
+  PlaySound(mSlashSounds[mSlashSoundIndex]);
+  mSlashSoundIndex = (mSlashSoundIndex + 1) % mSlashSounds.size();
+}
+
+void GameContext::switchBGM(Music* nextMusic, float seekSeconds) {
+  if (!nextMusic) return;
+  if (mCurrentBGM) {
+    SetMusicVolume(*mCurrentBGM, 0.0f);
+  }
+  mCurrentBGM = nextMusic;
+  SetMusicVolume(*mCurrentBGM, BGM_VOLUME);
+  PlayMusicStream(*mCurrentBGM);
+  SeekMusicStream(*mCurrentBGM, seekSeconds);
+  UpdateMusicStream(*mCurrentBGM);
+}
+
+void GameContext::setupGameCamera(const Scene* scene) {
+  mCamera.offset = {
+      .x = SCREEN_WIDTH / 2.0f,
+      .y = SCREEN_HEIGHT / 2.0f,
+  };
+  mCamera.rotation = 0.0f;
+  mCamera.zoom = SCREEN_SCALE * 2.0f;
+  if (scene) {
+    if (const Vector2* target = scene->getCameraTarget()) {
+      mCamera.target = *target;
+    }
+  }
+}
+
+void GameContext::startGame() {
+  mGameState.hp = mGameState.maxHp;
+  mRoom->initialise();
+  setupGameCamera(mRoom.get());
+  mCurrentScene = mRoom.get();
+}
+
+void GameContext::triggerDead() {
+  mLastRoom = mCurrentScene;
+  mCurrentScene = mDeadMenu.get();
+  mCurrentScene->initialise();
+}
+
+void GameContext::triggerFall() {
+  mLastRoom = mCurrentScene;
+  mCurrentScene = mFallMenu.get();
+  mCurrentScene->initialise();
+}
+
+void GameContext::triggerWin() {
+  mCurrentScene = mWinMenu.get();
+  mCurrentScene->initialise();
+}
+
+void GameContext::retryLastRoom() {
+  mAppStatus = RUNNING;
+  mGameState.hp = mGameState.maxHp;
+  mTransition.reset();
+  mDialogue.mLines.clear();
+  mDialogue.mOnComplete = nullptr;
+  mDialogue.mCurrentIndex = 0;
+  mDialogue.mJustClosed = false;
+
+  Scene* targetRoom = mLastRoom ? mLastRoom : mRoom.get();
+  mCurrentScene = targetRoom;
+  mCurrentScene->initialise();
+  setupGameCamera(mCurrentScene);
+
+  mTimeAccumulator = 0.0f;
+  mPreviousTicks = static_cast<float>(GetTime());
+}
+
+void GameContext::resetMenuCamera() {
+  mCamera.offset = {.x = 0.0f, .y = 0.0f};
+  mCamera.rotation = 0.0f;
+  mCamera.zoom = static_cast<float>(SCREEN_SCALE);
+  mCamera.target = {.x = 0.0f, .y = 0.0f};
+}
+
+void GameContext::reset() {
+  mAppStatus = RUNNING;
+  mGameState.hp = mGameState.maxHp;
+  mLastRoom = nullptr;
+  mTransition.reset();
+  mDialogue.mLines.clear();
+  mDialogue.mOnComplete = nullptr;
+  mDialogue.mCurrentIndex = 0;
+  mDialogue.mJustClosed = false;
+  mMainMenu = std::make_unique<MainMenu>(*this);
+  mMainMenu->initialise();
+  mRoom->initialise();
+  mCurrentScene = mMainMenu.get();
+  if (mCurrentBGM != &mBGM) {
+    switchBGM(&mBGM, 0.0f);
+  }
+
+  resetMenuCamera();
+
+  mPreviousTicks = static_cast<float>(GetTime());
+}
+
+void GameContext::init() {
+  InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, TITLE);
+  InitAudioDevice();
+  SetTargetFPS(FPS);
+
+  mBGM = LoadMusicStream("assets/sounds/pompeii.mp3");
+  mRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
+  mRoom2BGM.looping = false;
+  mRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");
+  mRoom3BGM.looping = true;
+  SetMusicVolume(mBGM, BGM_VOLUME);
+  SetMusicVolume(mRoom2BGM, 0.0f);
+  SetMusicVolume(mRoom3BGM, 0.0f);
+  mCurrentBGM = &mBGM;
+  PlayMusicStream(*mCurrentBGM);
+
+  mHitSound = LoadSound("assets/sounds/hit.mp3");
+  mAirSwingSound = LoadSound("assets/sounds/air-swing.ogg");
+  mHurtSound = LoadSound("assets/sounds/hurt.mp3");
+  mSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
+  mSwordClashSound = LoadSound("assets/sounds/sword-clash.mp3");
+  for (Sound& slashSound : mSlashSounds) {
+    slashSound = LoadSound("assets/sounds/slash.ogg");
+    SetSoundVolume(slashSound, 0.15f);
+  }
+
+  mPlayerIdleTexture = LoadTexture("assets/sprites/player/player-idle.png");
+  mPlayerRunTexture = LoadTexture("assets/sprites/player/player-run.png");
+  mPlayerRisingTexture = LoadTexture("assets/sprites/player/player-rising.png");
+  mPlayerFallingTexture =
+      LoadTexture("assets/sprites/player/player-falling.png");
+  mPlayerCrouchIdleTexture =
+      LoadTexture("assets/sprites/player/player-crouch-idle.png");
+  mPlayerCrouchWalkTexture =
+      LoadTexture("assets/sprites/player/player-crouch-walk.png");
+  mPlayerAttackTexture = LoadTexture("assets/sprites/player/player-attack.png");
+  mPlayerRollTexture = LoadTexture("assets/sprites/player/player-roll.png");
+  mPlayerHurtTexture = LoadTexture("assets/sprites/player/player-hurt.png");
+  mCatAtlas = std::make_unique<PlayerAtlas>(
+      &mPlayerIdleTexture,
+      &mPlayerRunTexture,
+      &mPlayerRisingTexture,
+      &mPlayerFallingTexture,
+      &mPlayerCrouchIdleTexture,
+      &mPlayerCrouchWalkTexture,
+      &mPlayerAttackTexture,
+      &mPlayerRollTexture,
+      &mPlayerHurtTexture,
+      12.0
+  );
+  mBossIdleTexture = LoadTexture("assets/sprites/samurai/idle.png");
+  mBossWalkTexture = LoadTexture("assets/sprites/samurai/walk.png");
+  mBossRunTexture = LoadTexture("assets/sprites/samurai/run.png");
+  mBossDashTexture = LoadTexture("assets/sprites/samurai/dash.png");
+  mBossAttack1Texture = LoadTexture("assets/sprites/samurai/attack1.png");
+  mBossAttack2Texture = LoadTexture("assets/sprites/samurai/attack2.png");
+  mBossAttack3Texture = LoadTexture("assets/sprites/samurai/attack3.png");
+  mBossBlockTexture = LoadTexture("assets/sprites/samurai/block.png");
+  mBossKneelTexture = LoadTexture("assets/sprites/samurai/kneel.png");
+  mBossAtlas = std::make_unique<BossAtlas>(
+      &mBossIdleTexture,
+      &mBossWalkTexture,
+      &mBossRunTexture,
+      &mBossDashTexture,
+      &mBossAttack1Texture,
+      &mBossAttack2Texture,
+      &mBossAttack3Texture,
+      &mBossBlockTexture,
+      12.0
+  );
+  mMenuTexture = LoadTexture("assets/sprites/main-menu.png");
+  mSelectPlayTexture = LoadTexture("assets/sprites/select-play.png");
+  mSelectExitTexture = LoadTexture("assets/sprites/select-exit.png");
+  mFolderTexture = LoadTexture("assets/sprites/folder.png");
+  mFileTexture = LoadTexture("assets/sprites/file.png");
+  mHealthBarTexture = LoadTexture("assets/sprites/health-bar.png");
+  mEndWinTexture = LoadTexture("assets/sprites/endscreen/end-win.png");
+  mEndDeadTexture = LoadTexture("assets/sprites/endscreen/end-dead.png");
+  mEndFallTexture = LoadTexture("assets/sprites/endscreen/end-fall.png");
+  mNumbersTexture = LoadTexture("assets/sprites/numbers.png");
+  mPixelTexture = LoadTexture("assets/sprites/pixel.png");
+  mFontTexture = LoadTexture("assets/sprites/vt323.png");
+  mWarningTexture = LoadTexture("assets/sprites/warning.png");
+  mRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
+  mRoom2BgTexture = LoadTexture("assets/sprites/bg/room2bg.png");
+  mRoom3BgTexture = LoadTexture("assets/sprites/bg/room3bg.png");
+
+  mFadeShader.load("shaders/fade.glsl");
+  mExplodeShader.load("shaders/explode.glsl");
+  mAuraShader.load("shaders/aura.glsl");
+  mPlasmaShader.load("shaders/plasma.glsl");
+
+  mWinMenu =
+      std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);
+  mDeadMenu =
+      std::make_unique<EndScreen>(*this, &mEndDeadTexture, nullptr, true);
+  mFallMenu =
+      std::make_unique<EndScreen>(*this, &mEndFallTexture, nullptr, true);
+
+  mRoom = std::make_unique<GameLevel>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
+          Platform({.x = -416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      400.0f,
+      &mRoom1BgTexture,
+      [this](GameLevel& level) {
+        level.mEnemies.push_back(
+            std::make_unique<Boss1>(
+                mBossAtlas.get(), Vector2{.x = 150.0f, .y = 60.0f}
+            )
+        );
+      }
+  );
+
+  mRoom3 = std::make_unique<Room3Level>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
+      },
+      Vector2{.x = -40.0f, .y = 79.0f},
+      400.0f,
+      &mRoom3BgTexture,
+      [this](GameLevel& level) {
+        switchBGM(&mRoom3BGM, ROOM3_BGM_START_TIME);
+        level.mEnemies.push_back(
+            std::make_unique<Boss2>(
+                mBossAtlas.get(), Vector2{.x = 0.0f, .y = 74.0f}
+            )
+        );
+      }
+  );
+
+  mRoom2 = std::make_unique<Room2Level>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f})
+      },
+      Vector2{.x = 0.0f, .y = 79.0f},
+      ROOM2_DURATION,
+      mRoom3.get(),
+      TransitionOptions{
+          .mOutShader = &mFadeShader,
+          .mInShader = &mFadeShader,
+          .mOutDuration = 5.0f,
+          .mInDuration = 2.0f,
+          .mColor = WHITE,
+      },
+      400.0f,
+      &mRoom2BgTexture,
+      [this](GameLevel& /*level*/) { switchBGM(&mRoom2BGM, 0.0f); }
+  );
+
+  mRoom->initialise();
+
+  reset();
+}
+
+void GameContext::processInput(float deltaTime) {
+  if (WindowShouldClose()) {
+    mAppStatus = TERMINATED;
+    return;
+  }
+
+  if (mCurrentScene) {
+    mCurrentScene->processInput(deltaTime);
+  }
+}
+
+void GameContext::processInputGameOver(float /*deltaTime*/) {
+  if (WindowShouldClose()) {
+    mAppStatus = TERMINATED;
+    return;
+  }
+  if (IsKeyPressed(KEY_R) || IsKeyPressed(KEY_ENTER)) {
+    reset();
+  }
+}
+
+void GameContext::update(float deltaTime) {
+  deltaTime += mTimeAccumulator;
+
+  if (deltaTime < FIXED_TIMESTEP) {
+    mTimeAccumulator = deltaTime;
+    return;
+  }
+
+  while (deltaTime >= FIXED_TIMESTEP) {
+    if (mCurrentScene) {
+      mCurrentScene->update(FIXED_TIMESTEP);
+    }
+    deltaTime -= FIXED_TIMESTEP;
+    if (mAppStatus != RUNNING) {
+      break;
+    }
+  }
+
+  if (mCurrentScene) {
+    if (const Vector2* target = mCurrentScene->getCameraTarget()) {
+      mCamera.target = *target;
+    }
+  }
+
+  mTimeAccumulator = deltaTime;
+}
+
+void GameContext::updateTransition(float deltaTime) {
+  deltaTime += mTimeAccumulator;
+
+  if (deltaTime < FIXED_TIMESTEP) {
+    mTimeAccumulator = deltaTime;
+    return;
+  }
+
+  while (deltaTime >= FIXED_TIMESTEP) {
+    if (mCurrentScene) {
+      mCurrentScene->updateTransition(FIXED_TIMESTEP);
+    }
+    const bool finished = mTransition.update(FIXED_TIMESTEP, *this);
+    deltaTime -= FIXED_TIMESTEP;
+    if (finished) {
+      break;
+    }
+  }
+
+  mTimeAccumulator = deltaTime;
+}
+
+void GameContext::render(double /*deltaTime*/) {
+  BeginDrawing();
+
+  BeginMode2D(mCamera);
+  if (mCurrentScene) {
+    mCurrentScene->render();
+  }
+  EndMode2D();
+
+  if (mCurrentScene) {
+    mCurrentScene->renderUI();
+  }
+
+  if (mAppStatus == DIALOGUE) {
+    mDialogue.render(mPixelTexture, mFontTexture, SCREEN_WIDTH, SCREEN_HEIGHT);
+  }
+
+  if (mAppStatus == TRANSITION) {
+    mTransition.render(mPixelTexture, SCREEN_WIDTH, SCREEN_HEIGHT);
+  }
+
+  EndDrawing();
+}
+
+void GameContext::shutdown() {
+  mCurrentScene = nullptr;
+  mLastRoom = nullptr;
+  mCurrentBGM = nullptr;
+  mMainMenu.reset();
+  mWinMenu.reset();
+  mDeadMenu.reset();
+  mFallMenu.reset();
+  mRoom2.reset();
+  mRoom3.reset();
+  mRoom.reset();
+  mPlasmaShader.unload();
+  mAuraShader.unload();
+  mExplodeShader.unload();
+  mFadeShader.unload();
+  UnloadTexture(mWarningTexture);
+  UnloadTexture(mRoom3BgTexture);
+  UnloadTexture(mRoom2BgTexture);
+  UnloadTexture(mRoom1BgTexture);
+  UnloadTexture(mFontTexture);
+  UnloadTexture(mPixelTexture);
+  UnloadTexture(mNumbersTexture);
+  UnloadTexture(mEndFallTexture);
+  UnloadTexture(mEndDeadTexture);
+  UnloadTexture(mEndWinTexture);
+  UnloadTexture(mHealthBarTexture);
+  UnloadTexture(mFileTexture);
+  UnloadTexture(mFolderTexture);
+  UnloadTexture(mSelectExitTexture);
+  UnloadTexture(mSelectPlayTexture);
+  UnloadTexture(mMenuTexture);
+  mBossAtlas.reset();
+  UnloadTexture(mBossKneelTexture);
+  UnloadTexture(mBossBlockTexture);
+  UnloadTexture(mBossAttack3Texture);
+  UnloadTexture(mBossAttack2Texture);
+  UnloadTexture(mBossAttack1Texture);
+  UnloadTexture(mBossDashTexture);
+  UnloadTexture(mBossRunTexture);
+  UnloadTexture(mBossWalkTexture);
+  UnloadTexture(mBossIdleTexture);
+  mCatAtlas.reset();
+  UnloadTexture(mPlayerHurtTexture);
+  UnloadTexture(mPlayerRollTexture);
+  UnloadTexture(mPlayerAttackTexture);
+  UnloadTexture(mPlayerCrouchWalkTexture);
+  UnloadTexture(mPlayerCrouchIdleTexture);
+  UnloadTexture(mPlayerFallingTexture);
+  UnloadTexture(mPlayerRisingTexture);
+  UnloadTexture(mPlayerRunTexture);
+  UnloadTexture(mPlayerIdleTexture);
+  for (Sound& slashSound : mSlashSounds) {
+    UnloadSound(slashSound);
+  }
+  UnloadSound(mSwordClashSound);
+  UnloadSound(mSwordSwingSound);
+  UnloadSound(mHurtSound);
+  UnloadSound(mAirSwingSound);
+  UnloadSound(mHitSound);
+  UnloadMusicStream(mRoom3BGM);
+  UnloadMusicStream(mRoom2BGM);
+  UnloadMusicStream(mBGM);
+  CloseAudioDevice();
+  CloseWindow();
+}

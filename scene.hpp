@@ -1,13 +1,17 @@
 #pragma once
 #include "raylib.h"
 
+struct GameContext;
+
 constexpr Color EIGENGRAU = {.r = 0x16, .g = 0x16, .b = 0x1d, .a = 0xff};
 constexpr Color CREAM_WHITE = {.r = 247, .g = 247, .b = 247, .a = 255};
 
 struct Scene {
+  GameContext& mCtx;
   Vector2 mOrigin = {.x = 0.0f, .y = 0.0f};
   Color mBackgroundColor = EIGENGRAU;
 
+  explicit Scene(GameContext& ctx) : mCtx(ctx) {}
   virtual ~Scene() = default;
 
   virtual void initialise() = 0;

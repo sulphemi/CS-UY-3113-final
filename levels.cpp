@@ -1,0 +1,773 @@
+#include "levels.hpp"
+
+#include <cmath>
+#include <print>
+
+#include "context.hpp"
+#include "enemies.hpp"
+#include "utils.hpp"
+#include "variables.hpp"
+
+GameLevel::GameLevel(
+    GameContext& ctx,
+    std::vector<Platform> platforms,
+    Vector2 spawnPosition,
+    float fallBoundary,
+    const Texture2D* bgTexture,
+    std::function<void(GameLevel&)> onInit
+) :
+    Scene(ctx),
+    mPlatforms(std::move(platforms)),
+    mSpawnPosition(spawnPosition),
+    mFallBoundary(fallBoundary),
+    mBgTexture(bgTexture),
+    mOnInit(std::move(onInit)) {
+  mPlayer.mPlayerAtlas = mCtx.mCatAtlas.get();
+}
+
+void GameLevel::defeatEnemy(size_t index) {
+  if (index >= mEnemies.size()) return;
+  const Vector2 interactablePos = mEnemies[index]->mPosition;
+  GameContext& ctx = mCtx;
+  mInteractables.push_back(
+      std::make_unique<Interactable>(
+          interactablePos,
+          std::make_unique<AnimatedSprite>(
+              &mCtx.mBossKneelTexture,
+              1,
+              1.0,
+              false,
+              Vector2{.x = 0.0f, .y = 32.0f}
+          ),
+          std::make_unique<RectangleHitbox>(
+              Vector2{.x = 40.0f, .y = 40.0f},
+              Vector2{.x = 0.0f, .y = 0.0f},
+              HitboxType::TRIGGER
+          ),
+          [&ctx, interactablePos]() {
+            ctx.mDialogue.start(
+                {
+                    // clang-format off
+                    {"swordsman", "gg"},
+                    {"you", "ggez"},
+                    {"swordsman", "oh yeah?"},
+                    {"swordsman", "say that again i dare you"},
+                    {"you", "i said ggez"},
+                    {"swordsman", "i'll make you regret that..."},
+                    {"swordsman", "Domain Expansion: Flight of the Jabberwocky"},
+                    // clang-format on
+                },
+                ctx,
+                [&ctx, interactablePos]() {
+                  ctx.mTransition.start(
+                      ctx.mRoom2.get(),
+                      ctx,
+                      TransitionOptions{
+                          .mOutShader = &ctx.mExplodeShader,
+                          .mInShader = &ctx.mFadeShader,
+                          .mOutDuration = 1.2f,
+                          .mInDuration = 0.15f,
+                          .mColor = BLACK,
+                          .mCenter = worldToScreenUV(
+                              interactablePos,
+                              ctx.mCamera,
+                              SCREEN_WIDTH,
+                              SCREEN_HEIGHT
+                          ),
+                      }
+                  );
+                }
+            );
+          }
+      )
+  );
+  mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
+}
+
+void GameLevel::initialise() {
+  mPlayer.mPlayerAtlas = mCtx.mCatAtlas.get();
+  mPlayer.mPosition = mSpawnPosition;
+  mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
+  mPlayer.mKnockbackVelocityX = 0.0f;
+  mPlayer.mExternalVelocityX = 0.0f;
+  mPlayer.mIsGrounded = false;
+  mPlayer.mIsSlowWalking = false;
+  mPlayer.mForceSlowWalk = false;
+  mPlayer.mInTrigger = false;
+  mPlayer.mAttackTimer = 0.0f;
+  mPlayer.mAttackCooldown = 0.0f;
+  mPlayer.mAttackHitboxSpawned = false;
+  mPlayer.mRollTimer = 0.0f;
+  mPlayer.mRollCooldown = 0.0f;
+  mPlayer.mHurtTimer = 0.0f;
+  mPlayer.mInvulnerableTimer = 0.0f;
+  mPlayer.mInvunerable = false;
+  mPlayer.mAttacks.clear();
+  if (mPlayer.mPlayerAtlas) {
+    mPlayer.mPlayerAtlas->setState(PlayerState::IDLE, mPlayer.mFacingRight);
+  }
+  mEnemies.clear();
+  mInteractables.clear();
+  if (mOnInit) {
+    mOnInit(*this);
+  }
+}
+
+void GameLevel::processInput(float /*deltaTime*/) {
+  mPlayer.processInput();
+  // temporary debug feature, remove later
+  if (this == mCtx.mRoom.get() && IsKeyPressed(KEY_END)) {
+    while (!mEnemies.empty()) {
+      mEnemies[0]->mHp = 0;
+      defeatEnemy(0);
+    }
+  }
+}
+
+void GameLevel::updateTransition(float deltaTime) {
+  for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+    enemy->updateBehavior(deltaTime, mPlayer.mPosition, mCtx);
+    enemy->updatePhysics(deltaTime, mPlatforms);
+    enemy->tick(deltaTime);
+  }
+  for (std::unique_ptr<Interactable>& interactable : mInteractables) {
+    interactable->tick(deltaTime);
+  }
+}
+
+void GameLevel::update(float deltaTime) {
+  mPlayer.update(deltaTime, mPlatforms, mCtx);
+  if (mPlayer.mPosition.y > mFallBoundary) {
+    mCtx.triggerFall();
+    return;
+  }
+  mPlayer.updateAnimationState();
+  if (mPlayer.mPlayerAtlas) {
+    mPlayer.mPlayerAtlas->tick(deltaTime);
+  }
+  for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+    enemy->updateBehavior(deltaTime, mPlayer.mPosition, mCtx);
+    enemy->updatePhysics(deltaTime, mPlatforms);
+    enemy->tick(deltaTime);
+    for (Attack& attack : enemy->mAttacks) {
+      if (!mPlayer.mInvunerable && !attack.hasHit(&mPlayer) &&
+          mPlayer.mHitbox &&
+          attack.isColliding(
+              enemy->mPosition, *mPlayer.mHitbox, mPlayer.mPosition
+          )) {
+        attack.markHit(&mPlayer);
+        PlaySound(mCtx.mHurtSound);
+        const float dir =
+            (mPlayer.mPosition.x >= enemy->mPosition.x) ? 1.0f : -1.0f;
+        mPlayer.takeDamage(dir * 120.0f);
+        mCtx.mGameState.hp--;
+        if (mCtx.mGameState.hp <= 0) {
+          mCtx.mGameState.hp = 0;
+          mCtx.triggerDead();
+          return;
+        }
+      }
+    }
+  }
+  for (Attack& attack : mPlayer.mAttacks) {
+    for (size_t i = 0; i < mEnemies.size();) {
+      PhysicsEntity* enemy = mEnemies[i].get();
+      if (!attack.hasHit(enemy) && enemy->mHitbox &&
+          attack.isColliding(
+              mPlayer.mPosition, *enemy->mHitbox, enemy->mPosition
+          )) {
+        attack.markHit(enemy);
+        const float dir =
+            (enemy->mPosition.x >= mPlayer.mPosition.x) ? 1.0f : -1.0f;
+        enemy->onHit(dir, mCtx);
+#ifdef DEBUG
+        std::println("hit {}", static_cast<const void*>(enemy));
+#endif
+        if (enemy->takeDamage(1)) {
+          defeatEnemy(i);
+          if (mCtx.mCurrentScene != this) return;
+          continue;
+        }
+      }
+      i++;
+    }
+  }
+  mPlayer.mInTrigger = false;
+  for (std::unique_ptr<Interactable>& interactable : mInteractables) {
+    interactable->tick(deltaTime);
+    interactable->checkInteraction(mPlayer, mCtx);
+    if (interactable->mPlayerInRange) {
+      mPlayer.mInTrigger = true;
+    }
+  }
+  mCtx.mDialogue.mJustClosed = false;
+}
+
+void GameLevel::renderBackground() const {
+  if (mBgTexture) {
+    DrawTexturePro(
+        *mBgTexture,
+        Rectangle{
+            .x = 0.0f,
+            .y = 0.0f,
+            .width = static_cast<float>(mBgTexture->width),
+            .height = static_cast<float>(mBgTexture->height),
+        },
+        Rectangle{
+            .x = -static_cast<float>(mBgTexture->width) / 2.0f,
+            .y = -static_cast<float>(mBgTexture->height) / 2.0f,
+            .width = static_cast<float>(mBgTexture->width),
+            .height = static_cast<float>(mBgTexture->height),
+        },
+        Vector2{.x = 0.0f, .y = 0.0f},
+        0.0f,
+        WHITE
+    );
+  }
+}
+
+void GameLevel::render() {
+  ClearBackground(mBackgroundColor);
+  renderBackground();
+  for (const Platform& platform : mPlatforms) {
+    drawRectangle(
+        mCtx.mPixelTexture,
+        {.x = platform.mPosition.x + platform.mHitbox.mOffset.x +
+              platform.mHitbox.mDim.x / 2.0f,
+         .y = platform.mPosition.y + platform.mHitbox.mOffset.y -
+              platform.mHitbox.mDim.y / 2.0f},
+        platform.mHitbox.mDim,
+        WHITE
+    );
+  }
+  for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
+    enemy->render(0.0, mCtx);
+  }
+  for (const std::unique_ptr<Interactable>& interactable : mInteractables) {
+    interactable->render(0.0, mCtx);
+  }
+  renderRoomExtras();
+  const RectangleHitbox* hitbox = mPlayer.getHitbox();
+  if (mPlayer.mPlayerAtlas) {
+    const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 7.0f;
+    mPlayer.mPlayerAtlas->render(
+        {.x = mPlayer.mPosition.x - 16.0f,
+         .y = mPlayer.mPosition.y + halfH - 32.0f},
+        {.x = 1.0f, .y = 1.0f}
+    );
+  }
+#ifdef DEBUG
+  if (mPlayer.mHitbox) {
+    mPlayer.mHitbox->render(mPlayer.mPosition, mCtx.mPixelTexture);
+  }
+  for (const Attack& attack : mPlayer.mAttacks) {
+    attack.render(mPlayer.mPosition, mCtx.mPixelTexture);
+  }
+  for (const Platform& platform : mPlatforms) {
+    platform.mHitbox.render(platform.mPosition, mCtx.mPixelTexture);
+  }
+#endif
+}
+
+void GameLevel::renderUI() {
+  // player hp bar in top right
+  const float playerBarW = 360.0f;
+  const float playerBarH = 24.0f;
+  const float playerMargin = 32.0f;
+  const float playerBarRight = static_cast<float>(SCREEN_WIDTH) - playerMargin;
+  const float playerBarLeft = playerBarRight - playerBarW;
+  const float playerHpRatio =
+      (mCtx.mGameState.maxHp > 0)
+          ? clamp(
+                static_cast<float>(mCtx.mGameState.hp) /
+                    static_cast<float>(mCtx.mGameState.maxHp),
+                0.0f,
+                1.0f
+            )
+          : 0.0f;
+  drawRectangle(
+      mCtx.mPixelTexture,
+      Vector2{.x = playerBarRight + 1.0f, .y = playerMargin - 1.0f},
+      Vector2{.x = playerBarW + 2.0f, .y = playerBarH + 2.0f},
+      WHITE
+  );
+  drawRectangle(
+      mCtx.mPixelTexture,
+      Vector2{.x = playerBarRight, .y = playerMargin},
+      Vector2{.x = playerBarW, .y = playerBarH},
+      GRAY
+  );
+  if (playerHpRatio > 0.0f) {
+    const float fillW = playerBarW * playerHpRatio;
+    drawRectangle(
+        mCtx.mPixelTexture,
+        Vector2{.x = playerBarLeft + fillW, .y = playerMargin},
+        Vector2{.x = fillW, .y = playerBarH},
+        RED
+    );
+  }
+
+  // boss hp bar across bottom
+  if (!mEnemies.empty() && mEnemies[0]) {
+    const PhysicsEntity* boss = mEnemies[0].get();
+    const float bossMarginX = 120.0f;
+    const float bossMarginBottom = 40.0f;
+    const float bossBarW =
+        static_cast<float>(SCREEN_WIDTH) - bossMarginX * 2.0f;
+    const float bossBarH = 28.0f;
+    const float bossBarY =
+        static_cast<float>(SCREEN_HEIGHT) - bossMarginBottom - bossBarH;
+    const float bossHpRatio = (boss->mMaxHp > 0)
+                                  ? clamp(
+                                        static_cast<float>(boss->mHp) /
+                                            static_cast<float>(boss->mMaxHp),
+                                        0.0f,
+                                        1.0f
+                                    )
+                                  : 0.0f;
+    drawRectangle(
+        mCtx.mPixelTexture,
+        Vector2{
+            .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX + 1.0f,
+            .y = bossBarY - 1.0f
+        },
+        Vector2{.x = bossBarW + 2.0f, .y = bossBarH + 2.0f},
+        WHITE
+    );
+    drawRectangle(
+        mCtx.mPixelTexture,
+        Vector2{
+            .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX, .y = bossBarY
+        },
+        Vector2{.x = bossBarW, .y = bossBarH},
+        GRAY
+    );
+    if (bossHpRatio > 0.0f) {
+      const float fillW = bossBarW * bossHpRatio;
+      drawRectangle(
+          mCtx.mPixelTexture,
+          Vector2{.x = bossMarginX + fillW, .y = bossBarY},
+          Vector2{.x = fillW, .y = bossBarH},
+          RED
+      );
+    }
+  }
+}
+
+const Vector2* GameLevel::getCameraTarget() const {
+  return &mPlayer.mPosition;
+}
+
+TimedGameLevel::TimedGameLevel(
+    GameContext& ctx,
+    std::vector<Platform> platforms,
+    Vector2 spawnPosition,
+    float duration,
+    Scene* nextScene,
+    TransitionOptions transitionOptions,
+    float fallBoundary,
+    const Texture2D* bgTexture,
+    std::function<void(GameLevel&)> onInit
+) :
+    GameLevel(
+        ctx,
+        std::move(platforms),
+        spawnPosition,
+        fallBoundary,
+        bgTexture,
+        std::move(onInit)
+    ),
+    mNextScene(nextScene),
+    mDuration(duration),
+    mTransitionOptions(transitionOptions) {}
+
+void TimedGameLevel::initialise() {
+  GameLevel::initialise();
+  mElapsed = 0.0f;
+  mTransitionTriggered = false;
+}
+
+void TimedGameLevel::triggerTransition() {
+  if (mTransitionTriggered || !mNextScene) return;
+  mTransitionTriggered = true;
+  mCtx.mTransition.start(mNextScene, mCtx, mTransitionOptions);
+}
+
+void TimedGameLevel::tickTimer(float deltaTime) {
+  if (mTransitionTriggered) return;
+  mElapsed += deltaTime;
+  const float triggerTime = mDuration - mTransitionOptions.mOutDuration;
+  if (mElapsed >= triggerTime) {
+    triggerTransition();
+  }
+}
+
+void TimedGameLevel::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
+  // temporary debug feature, remove later
+  if (IsKeyPressed(KEY_END)) {
+    triggerTransition();
+  }
+}
+
+void TimedGameLevel::update(float deltaTime) {
+  GameLevel::update(deltaTime);
+  if (mCtx.mCurrentScene == this && mCtx.mAppStatus == RUNNING) {
+    tickTimer(deltaTime);
+  }
+}
+
+void TimedGameLevel::updateTransition(float deltaTime) {
+  GameLevel::updateTransition(deltaTime);
+  // keep timer synced with bgm while fading into this room
+  tickTimer(deltaTime);
+}
+
+DiagonalSlash::DiagonalSlash(
+    Vector2 position, float rotationDeg, const Texture2D* warningTexture
+) :
+    mPosition(position),
+    mRotationDeg(rotationDeg),
+    mWarningSprite(
+        warningTexture, 2, 8.0, true, Vector2{.x = 4.5f, .y = 7.0f}
+    ) {}
+
+float DiagonalSlash::currentWidth() const {
+  if (mStage == WINDUP) {
+    return WINDUP_WIDTH;
+  }
+  if (mStage == ACTIVE) {
+    return MAX_ACTIVE_WIDTH *
+           (1.0f - clamp(mStageTimer / ACTIVE_DURATION, 0.0f, 1.0f));
+  }
+  return 0.0f;
+}
+
+bool DiagonalSlash::hasActiveHurtbox() const {
+  return mStage == ACTIVE && currentWidth() >= MIN_HURTBOX_WIDTH;
+}
+
+RotatedRectangleHitbox DiagonalSlash::getHurtbox() const {
+  return RotatedRectangleHitbox(
+      Vector2{.x = currentWidth(), .y = SLASH_LENGTH},
+      mRotationDeg,
+      Vector2{.x = 0.0f, .y = 0.0f},
+      HitboxType::ENEMY_ATTACK
+  );
+}
+
+void DiagonalSlash::update(float deltaTime, GameContext& ctx) {
+  if (mStage == DONE) return;
+  mStageTimer += deltaTime;
+
+  if (mStage == WARNING) {
+    mWarningSprite.tick(deltaTime);
+    if (mStageTimer >= WARNING_DURATION) {
+      mStageTimer -= WARNING_DURATION;
+      mStage = WINDUP;
+      ctx.playSlashSound();
+    }
+  }
+  if (mStage == WINDUP) {
+    mWarningSprite.tick(deltaTime);
+    if (mStageTimer >= WINDUP_DURATION) {
+      mStageTimer -= WINDUP_DURATION;
+      mStage = ACTIVE;
+    }
+  }
+  if (mStage == ACTIVE) {
+    if (mStageTimer >= ACTIVE_DURATION) {
+      mStage = DONE;
+    }
+  }
+}
+
+void DiagonalSlash::render(const Texture2D& pixelTexture) const {
+  if (mStage == WARNING || mStage == WINDUP) {
+    mWarningSprite.render(
+        {.x = mPosition.x, .y = mPosition.y - 1.0f}, {.x = 1.0f, .y = 1.0f}
+    );
+  }
+  if (mStage == WINDUP || mStage == ACTIVE) {
+    const float width = currentWidth();
+    if (width > 0.0f) {
+      drawRotatedRectangle(
+          pixelTexture,
+          mPosition,
+          Vector2{.x = width, .y = SLASH_LENGTH},
+          mRotationDeg,
+          WHITE
+      );
+    }
+  }
+#ifdef DEBUG
+  if (hasActiveHurtbox()) {
+    getHurtbox().render(mPosition, pixelTexture);
+  }
+#endif
+}
+
+void Room2Level::initialise() {
+  TimedGameLevel::initialise();
+  mPhase = PHASE_1;
+  mAuraTime = 0.0f;
+  mAuraStartup = -0.15f;
+  mSlashes.clear();
+  mNextTripletTime = INITIAL_SLASH_COOLDOWN;
+  mTripletRemaining = 0;
+  mTripletTimer = 0.0f;
+  mTripletUsedX.clear();
+  mBossIdleSprite = std::make_unique<AnimatedSprite>(
+      &mCtx.mBossIdleTexture,
+      BossAtlas::IDLE_FRAMES,
+      12.0,
+      true,
+      Vector2{.x = 0.0f, .y = 32.0f}
+  );
+}
+
+void Room2Level::enterPhase2() {
+  mPhase = PHASE_2;
+  mAuraTime = 0.0f;
+  mAuraStartup = -0.15f;
+  mTripletRemaining = 0;
+  mTripletTimer = 0.0f;
+  mTripletUsedX.clear();
+  mPlayer.mForceSlowWalk = true;
+  mPlayer.mIsSlowWalking = true;
+  if (mBossIdleSprite) {
+    mBossIdleSprite->mCurrentFrame = 0;
+    mBossIdleSprite->mElapsedTime = 0.0;
+  }
+}
+
+void Room2Level::spawnSlashInTriplet() {
+  if (mPlatforms.empty()) return;
+  const Platform& floor = mPlatforms[0];
+  const float platLeft = floor.mPosition.x + floor.mHitbox.mOffset.x -
+                         floor.mHitbox.mDim.x / 2.0f;
+  const float platRight = floor.mPosition.x + floor.mHitbox.mOffset.x +
+                          floor.mHitbox.mDim.x / 2.0f;
+  const float platTop = floor.mPosition.y + floor.mHitbox.mOffset.y -
+                        floor.mHitbox.mDim.y / 2.0f;
+
+  const float edgeMargin = 16.0f;
+  const float minX = platLeft + edgeMargin;
+  const float maxX = platRight - edgeMargin;
+
+  float spawnX = 0.0f;
+  if (mTripletUsedX.empty()) {
+    spawnX = clamp(mPlayer.mPosition.x + randf(-20.0f, 20.0f), minX, maxX);
+  } else {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      spawnX = randf(minX, maxX);
+      bool spaced = true;
+      for (float usedX : mTripletUsedX) {
+        if (std::fabs(spawnX - usedX) < SLASH_MIN_SPACING) {
+          spaced = false;
+          break;
+        }
+      }
+      if (spaced) break;
+    }
+  }
+
+  mTripletUsedX.push_back(spawnX);
+  const float sign = (randi(0, 1) == 0) ? -1.0f : 1.0f;
+  const float rotationDeg = sign * randf(SLASH_MIN_ANGLE, SLASH_MAX_ANGLE);
+  mSlashes.emplace_back(
+      Vector2{.x = spawnX, .y = platTop}, rotationDeg, &mCtx.mWarningTexture
+  );
+}
+
+void Room2Level::updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
+  if (mPhase == PHASE_1) {
+    if (mElapsed >= mNextTripletTime &&
+        mElapsed < PHASE_2_START_TIME - SLASH_CUTOFF_MARGIN) {
+      mNextTripletTime += SLASH_COOLDOWN;
+      mTripletRemaining = randi(MIN_SLASH_BURST, MAX_SLASH_BURST);
+      mTripletTimer = 0.0f;
+      mTripletUsedX.clear();
+    }
+    if (mTripletRemaining > 0) {
+      mTripletTimer -= deltaTime;
+      if (mTripletTimer <= 0.0f) {
+        spawnSlashInTriplet();
+        mTripletRemaining--;
+        mTripletTimer = TRIPLET_INTERVAL;
+      }
+    }
+  }
+
+  for (size_t i = 0; i < mSlashes.size();) {
+    mSlashes[i].update(deltaTime, mCtx);
+    if (checkPlayerHit && !mSlashes[i].mHasHitPlayer &&
+        mSlashes[i].hasActiveHurtbox() && !mPlayer.mInvunerable &&
+        mPlayer.mHitbox) {
+      const RotatedRectangleHitbox hurtbox = mSlashes[i].getHurtbox();
+      if (hurtbox.isColliding(
+              mSlashes[i].mPosition, *mPlayer.mHitbox, mPlayer.mPosition
+          )) {
+        mSlashes[i].mHasHitPlayer = true;
+        PlaySound(mCtx.mHurtSound);
+        const float dir =
+            (mPlayer.mPosition.x >= mSlashes[i].mPosition.x) ? 1.0f : -1.0f;
+        mPlayer.takeDamage(dir * 120.0f);
+        mCtx.mGameState.hp--;
+        if (mCtx.mGameState.hp <= 0) {
+          mCtx.mGameState.hp = 0;
+          mCtx.triggerDead();
+          return;
+        }
+      }
+    }
+    if (mSlashes[i].mStage == DiagonalSlash::DONE) {
+      mSlashes.erase(mSlashes.begin() + static_cast<ptrdiff_t>(i));
+      continue;
+    }
+    i++;
+  }
+}
+
+void Room2Level::updatePhase2Effects(float deltaTime) {
+  mAuraTime += deltaTime;
+  if (mAuraStartup < AURA_MAX_STARTUP) {
+    mAuraStartup = std::fmin(
+        AURA_MAX_STARTUP, mAuraStartup + deltaTime * AURA_STARTUP_SPEED
+    );
+  }
+  if (mBossIdleSprite) {
+    mBossIdleSprite->tick(deltaTime);
+  }
+}
+
+void Room2Level::applyAuraPush() {
+  const float dx = mPlayer.mPosition.x - mBossPosition.x;
+  const float dist = std::fabs(dx);
+  const float pushDir = (dist > 0.001f)
+                            ? (dx > 0.0f ? 1.0f : -1.0f)
+                            : (mPlayer.mFacingRight ? -1.0f : 1.0f);
+  const float t = clamp(dist / AURA_MAX_DIST, 0.0f, 1.0f);
+  const float pushSpeed = AURA_MAX_PUSH + (AURA_MIN_PUSH - AURA_MAX_PUSH) * t;
+  mPlayer.mExternalVelocityX = pushDir * pushSpeed;
+}
+
+void Room2Level::update(float deltaTime) {
+  if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
+    enterPhase2();
+  }
+
+  if (mPhase == PHASE_2) {
+    mPlayer.mForceSlowWalk = true;
+    mPlayer.mIsSlowWalking = true;
+    applyAuraPush();
+  } else {
+    mPlayer.mExternalVelocityX = 0.0f;
+  }
+
+  TimedGameLevel::update(deltaTime);
+
+  if (mCtx.mCurrentScene != this) return;
+
+  if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
+    enterPhase2();
+  }
+
+  updatePhase1Slashes(deltaTime, true);
+  if (mCtx.mCurrentScene != this) return;
+
+  if (mPhase == PHASE_2) {
+    updatePhase2Effects(deltaTime);
+  }
+}
+
+void Room2Level::updateTransition(float deltaTime) {
+  TimedGameLevel::updateTransition(deltaTime);
+  updatePhase1Slashes(deltaTime, false);
+  if (mPhase == PHASE_2) {
+    updatePhase2Effects(deltaTime);
+  }
+}
+
+void Room2Level::renderBackground() const {
+  if (mPhase == PHASE_2 && mBgTexture) {
+    const float bgW = static_cast<float>(mBgTexture->width);
+    const float bgH = static_cast<float>(mBgTexture->height);
+    const Vector2 auraOrigin = {
+        .x = mBossPosition.x, .y = mBossPosition.y + 8.0f
+    };
+    const Vector2 center = {
+        .x = (auraOrigin.x + bgW / 2.0f) / bgW,
+        .y = (auraOrigin.y + bgH / 2.0f) / bgH,
+    };
+    const float aspect = bgW / bgH;
+    const float viewH =
+        (mCtx.mCamera.zoom > 0.0f)
+            ? (static_cast<float>(SCREEN_HEIGHT) / mCtx.mCamera.zoom)
+            : bgH;
+    const float scale = bgH / viewH;
+
+    mCtx.mAuraShader.begin(center, aspect, mAuraTime, mAuraStartup, scale);
+    GameLevel::renderBackground();
+    mCtx.mAuraShader.end();
+    return;
+  }
+  GameLevel::renderBackground();
+}
+
+void Room2Level::renderRoomExtras() const {
+  for (const DiagonalSlash& slash : mSlashes) {
+    slash.render(mCtx.mPixelTexture);
+  }
+  if (mPhase == PHASE_2 && mBossIdleSprite) {
+    const bool facingRight = mPlayer.mPosition.x >= mBossPosition.x;
+    mBossIdleSprite->render(
+        {.x = mBossPosition.x - 48.0f, .y = mBossPosition.y - 24.0f},
+        {.x = 1.0f, .y = 1.0f},
+        !facingRight
+    );
+  }
+}
+
+void Room3Level::initialise() {
+  GameLevel::initialise();
+  mPlasmaTime = 0.0f;
+}
+
+void Room3Level::defeatEnemy(size_t index) {
+  if (index >= mEnemies.size()) return;
+  mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
+  mCtx.triggerWin();
+}
+
+void Room3Level::update(float deltaTime) {
+  mPlasmaTime += deltaTime;
+  GameLevel::update(deltaTime);
+}
+
+void Room3Level::updateTransition(float deltaTime) {
+  mPlasmaTime += deltaTime;
+  GameLevel::updateTransition(deltaTime);
+}
+
+void Room3Level::renderBackground() const {
+  const float zoom = (mCtx.mCamera.zoom > 0.0f) ? mCtx.mCamera.zoom : 1.0f;
+  const float viewW = static_cast<float>(SCREEN_WIDTH) / zoom;
+  const float viewH = static_cast<float>(SCREEN_HEIGHT) / zoom;
+  const float aspect =
+      static_cast<float>(SCREEN_WIDTH) / static_cast<float>(SCREEN_HEIGHT);
+  const float left = mCtx.mCamera.target.x - mCtx.mCamera.offset.x / zoom;
+  const float top = mCtx.mCamera.target.y - mCtx.mCamera.offset.y / zoom;
+
+  mCtx.mPlasmaShader.begin(aspect, mPlasmaTime);
+  DrawTexturePro(
+      mCtx.mPixelTexture,
+      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
+      Rectangle{.x = left, .y = top, .width = viewW, .height = viewH},
+      Vector2{.x = 0.0f, .y = 0.0f},
+      0.0f,
+      WHITE
+  );
+  mCtx.mPlasmaShader.end();
+}
+

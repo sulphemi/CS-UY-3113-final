@@ -1,11 +1,9 @@
 #include "hitbox.hpp"
 
-#include <raylib.h>
-
 #include <cmath>
 #include <numbers>
 
-extern Texture2D gPixelTexture;
+#include "utils.hpp"
 
 namespace {
 
@@ -66,26 +64,13 @@ Color hitboxDebugColor(HitboxType type) {
   return WHITE;
 }
 
-void drawRotatedEdge(
-    Vector2 center, Vector2 wh, float rotationDeg, Color color
-) {
-  DrawTexturePro(
-      gPixelTexture,
-      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
-      Rectangle{.x = center.x, .y = center.y, .width = wh.x, .height = wh.y},
-      Vector2{.x = wh.x / 2.0f, .y = wh.y / 2.0f},
-      rotationDeg,
-      color
-  );
-}
-
 }  // namespace
 
 Hitbox::Hitbox(Vector2 offset, HitboxType type) :
     mOffset(offset),
     mType(type) {}
 
-void Hitbox::render(Vector2) const {}
+void Hitbox::render(Vector2, const Texture2D&) const {}
 
 RectangleHitbox::RectangleHitbox(Vector2 dim, Vector2 offset, HitboxType type) :
     Hitbox(offset, type),
@@ -125,7 +110,7 @@ bool RectangleHitbox::collidesWithShape(
   );
 }
 
-void RectangleHitbox::render(Vector2 pos) const {
+void RectangleHitbox::render(Vector2 pos, const Texture2D&) const {
   const Color drawColor = hitboxDebugColor(mType);
 
   DrawRectangleLines(
@@ -172,7 +157,9 @@ bool RotatedRectangleHitbox::collidesWithShape(
   );
 }
 
-void RotatedRectangleHitbox::render(Vector2 pos) const {
+void RotatedRectangleHitbox::render(
+    Vector2 pos, const Texture2D& pixelTexture
+) const {
   const Color drawColor = hitboxDebugColor(mType);
   const Vector2 center = {.x = pos.x + mOffset.x, .y = pos.y + mOffset.y};
   const float rad = mRotation * DEG_TO_RAD;
@@ -181,28 +168,46 @@ void RotatedRectangleHitbox::render(Vector2 pos) const {
   const float hx = mDim.x / 2.0f;
   const float hy = mDim.y / 2.0f;
 
-  drawRotatedEdge(
+  drawRotatedRectangle(
+      pixelTexture,
       {.x = center.x - u1.x * hy, .y = center.y - u1.y * hy},
       {.x = mDim.x, .y = 1.0f},
       mRotation,
       drawColor
   );
-  drawRotatedEdge(
+  drawRotatedRectangle(
+      pixelTexture,
       {.x = center.x + u1.x * hy, .y = center.y + u1.y * hy},
       {.x = mDim.x, .y = 1.0f},
       mRotation,
       drawColor
   );
-  drawRotatedEdge(
+  drawRotatedRectangle(
+      pixelTexture,
       {.x = center.x - u0.x * hx, .y = center.y - u0.y * hx},
       {.x = 1.0f, .y = mDim.y},
       mRotation,
       drawColor
   );
-  drawRotatedEdge(
+  drawRotatedRectangle(
+      pixelTexture,
       {.x = center.x + u0.x * hx, .y = center.y + u0.y * hx},
       {.x = 1.0f, .y = mDim.y},
       mRotation,
       drawColor
   );
+}
+
+Attack::Attack(Vector2 dim, Vector2 offset, HitboxType type) :
+    RectangleHitbox(dim, offset, type) {}
+
+bool Attack::hasHit(const Entity* entity) const {
+  for (const Entity* hit : mHitEntities) {
+    if (hit == entity) return true;
+  }
+  return false;
+}
+
+void Attack::markHit(const Entity* entity) {
+  mHitEntities.push_back(entity);
 }

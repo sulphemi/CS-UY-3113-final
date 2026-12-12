@@ -1,0 +1,241 @@
+#include "shaders.hpp"
+
+#include <cmath>
+
+#include "context.hpp"
+#include "scene.hpp"
+#include "utils.hpp"
+#include "variables.hpp"
+
+Vector2 worldToScreenUV(
+    Vector2 worldPos, const Camera2D& camera, int screenWidth, int screenHeight
+) {
+  const float relX = (worldPos.x - camera.target.x) * camera.zoom;
+  const float relY = (worldPos.y - camera.target.y) * camera.zoom;
+  const float rad = camera.rotation * (PI / 180.0f);
+  const float cosR = std::cos(rad);
+  const float sinR = std::sin(rad);
+  const float screenX = relX * cosR - relY * sinR + camera.offset.x;
+  const float screenY = relX * sinR + relY * cosR + camera.offset.y;
+  return Vector2{
+      .x = screenX / static_cast<float>(screenWidth),
+      .y = screenY / static_cast<float>(screenHeight),
+  };
+}
+
+void TransitionShader::load(const char* fragmentPath) {
+  mShader = LoadShader(nullptr, fragmentPath);
+  mProgressLoc = GetShaderLocation(mShader, "u_progress");
+  mColorLoc = GetShaderLocation(mShader, "u_color");
+  mCenterLoc = GetShaderLocation(mShader, "u_center");
+  mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+  mLoaded = true;
+}
+
+void TransitionShader::unload() {
+  if (mLoaded) {
+    UnloadShader(mShader);
+    mLoaded = false;
+  }
+}
+
+void TransitionShader::render(
+    const Texture2D& pixelTexture,
+    float progress,
+    Color color,
+    Vector2 center,
+    int screenWidth,
+    int screenHeight
+) const {
+  if (!mLoaded) return;
+
+  // TODO: can we avoid c arrays here?
+  const float colorVec[3] = {
+      static_cast<float>(color.r) / 255.0f,
+      static_cast<float>(color.g) / 255.0f,
+      static_cast<float>(color.b) / 255.0f,
+  };
+  const float centerVec[2] = {center.x, center.y};
+  const float aspect =
+      static_cast<float>(screenWidth) / static_cast<float>(screenHeight);
+
+  if (mProgressLoc >= 0) {
+    SetShaderValue(mShader, mProgressLoc, &progress, SHADER_UNIFORM_FLOAT);
+  }
+  if (mColorLoc >= 0) {
+    SetShaderValue(mShader, mColorLoc, colorVec, SHADER_UNIFORM_VEC3);
+  }
+  if (mCenterLoc >= 0) {
+    SetShaderValue(mShader, mCenterLoc, centerVec, SHADER_UNIFORM_VEC2);
+  }
+  if (mAspectLoc >= 0) {
+    SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+  }
+
+  BeginShaderMode(mShader);
+  DrawTexturePro(
+      pixelTexture,
+      Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},
+      Rectangle{
+          .x = 0.0f,
+          .y = 0.0f,
+          .width = static_cast<float>(screenWidth),
+          .height = static_cast<float>(screenHeight),
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      0.0f,
+      WHITE
+  );
+  EndShaderMode();
+}
+
+void AuraShader::load(const char* fragmentPath) {
+  mShader = LoadShader(nullptr, fragmentPath);
+  mCenterLoc = GetShaderLocation(mShader, "u_center");
+  mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+  mTimeLoc = GetShaderLocation(mShader, "u_time");
+  mStartupLoc = GetShaderLocation(mShader, "u_startup");
+  mScaleLoc = GetShaderLocation(mShader, "u_scale");
+  mLoaded = true;
+}
+
+void AuraShader::unload() {
+  if (mLoaded) {
+    UnloadShader(mShader);
+    mLoaded = false;
+  }
+}
+
+void AuraShader::begin(
+    Vector2 center, float aspect, float time, float startup, float scale
+) const {
+  if (!mLoaded) return;
+
+  const float centerVec[2] = {center.x, center.y};
+  if (mCenterLoc >= 0) {
+    SetShaderValue(mShader, mCenterLoc, centerVec, SHADER_UNIFORM_VEC2);
+  }
+  if (mAspectLoc >= 0) {
+    SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+  }
+  if (mTimeLoc >= 0) {
+    SetShaderValue(mShader, mTimeLoc, &time, SHADER_UNIFORM_FLOAT);
+  }
+  if (mStartupLoc >= 0) {
+    SetShaderValue(mShader, mStartupLoc, &startup, SHADER_UNIFORM_FLOAT);
+  }
+  if (mScaleLoc >= 0) {
+    SetShaderValue(mShader, mScaleLoc, &scale, SHADER_UNIFORM_FLOAT);
+  }
+  BeginShaderMode(mShader);
+}
+
+void AuraShader::end() const {
+  if (mLoaded) {
+    EndShaderMode();
+  }
+}
+
+void PlasmaShader::load(const char* fragmentPath) {
+  mShader = LoadShader(nullptr, fragmentPath);
+  mAspectLoc = GetShaderLocation(mShader, "u_aspect");
+  mTimeLoc = GetShaderLocation(mShader, "u_time");
+  mLoaded = true;
+}
+
+void PlasmaShader::unload() {
+  if (mLoaded) {
+    UnloadShader(mShader);
+    mLoaded = false;
+  }
+}
+
+void PlasmaShader::begin(float aspect, float time) const {
+  if (!mLoaded) return;
+  if (mAspectLoc >= 0) {
+    SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
+  }
+  if (mTimeLoc >= 0) {
+    SetShaderValue(mShader, mTimeLoc, &time, SHADER_UNIFORM_FLOAT);
+  }
+  BeginShaderMode(mShader);
+}
+
+void PlasmaShader::end() const {
+  if (mLoaded) {
+    EndShaderMode();
+  }
+}
+
+void RoomTransition::start(
+    Scene* targetScene, GameContext& ctx, TransitionOptions options
+) {
+  if (!targetScene) return;
+  mTargetScene = targetScene;
+  mOptions = options;
+  if (!mOptions.mOutShader) mOptions.mOutShader = &ctx.mFadeShader;
+  if (!mOptions.mInShader) mOptions.mInShader = &ctx.mFadeShader;
+  mPhase = TRANSITION_OUT;
+  mElapsed = 0.0f;
+  mProgress = 0.0f;
+  ctx.mAppStatus = TRANSITION;
+}
+
+void RoomTransition::reset() {
+  mPhase = IDLE;
+  mTargetScene = nullptr;
+  mElapsed = 0.0f;
+  mProgress = 0.0f;
+}
+
+bool RoomTransition::update(float deltaTime, GameContext& ctx) {
+  if (mPhase == IDLE) return false;
+
+  mElapsed += deltaTime;
+  if (mPhase == TRANSITION_OUT) {
+    if (mOptions.mOutDuration <= 0.0f || mElapsed >= mOptions.mOutDuration) {
+      mProgress = 1.0f;
+      mElapsed = 0.0f;
+      mPhase = TRANSITION_IN;
+
+      if (mTargetScene) {
+        ctx.mCurrentScene = mTargetScene;
+        ctx.mCurrentScene->initialise();
+        if (const Vector2* target = ctx.mCurrentScene->getCameraTarget()) {
+          ctx.mCamera.target = *target;
+        }
+      }
+    } else {
+      mProgress = clamp(mElapsed / mOptions.mOutDuration, 0.0f, 1.0f);
+    }
+  } else if (mPhase == TRANSITION_IN) {
+    if (mOptions.mInDuration <= 0.0f || mElapsed >= mOptions.mInDuration) {
+      reset();
+      ctx.mAppStatus = RUNNING;
+      return true;
+    } else {
+      mProgress = 1.0f - clamp(mElapsed / mOptions.mInDuration, 0.0f, 1.0f);
+    }
+  }
+  return false;
+}
+
+void RoomTransition::render(
+    const Texture2D& pixelTexture, int screenWidth, int screenHeight
+) const {
+  if (mPhase == IDLE) return;
+
+  const TransitionShader* shader =
+      (mPhase == TRANSITION_OUT) ? mOptions.mOutShader : mOptions.mInShader;
+  if (shader) {
+    shader->render(
+        pixelTexture,
+        mProgress,
+        mOptions.mColor,
+        mOptions.mCenter,
+        screenWidth,
+        screenHeight
+    );
+  }
+}
+

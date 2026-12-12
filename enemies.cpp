@@ -397,10 +397,10 @@ void Boss2::updateBehavior(
     case BEHAVIOR_ATTACK: {
       switch (mAttackPhase) {
         case ATTACK_DASH_OUT: {
-          // Play the first 2 frames of the dash animation, then pick an attack
+          // play the first 2 frames of the dash animation, then pick an attack
           mStateTimer -= deltaTime;
           if (mStateTimer <= 0.0f) {
-            // Only DASH_ATTACK is available for now
+            // only dash attack is available for now
             startDashAttack(ctx);
           }
           break;
@@ -408,15 +408,15 @@ void Boss2::updateBehavior(
         case ATTACK_ACTIVE: {
           if (mCurrentAttack == DASH_ATTACK) {
             if (!mDashAttackTeleported) {
-              // Hold the first frame of ATTACK1 during the 2-second windup
+              // hold the first frame of ATTACK1 during the 2-second windup
               if (mBossAtlas && mBossAtlas->mSprites[BOSS_ATTACK1]) {
                 mBossAtlas->mSprites[BOSS_ATTACK1]->mCurrentFrame = 0;
                 mBossAtlas->mSprites[BOSS_ATTACK1]->mElapsedTime = 0.0;
               }
               mStateTimer -= deltaTime;
               if (mStateTimer <= 0.0f) {
-                // Step 2: Teleport forward DASH_ATTACK_RANGE; the warning
-                // signs spawned in Step 1 transition into active slashes at
+                // step 2: teleport forward DASH_ATTACK_RANGE; the warning
+                // signs spawned in step 1 transition into active slashes at
                 // 2.0s, and the boss finishes playing ATTACK1 before dashing
                 // back
                 mDashAttackTeleported = true;
@@ -460,7 +460,7 @@ void Boss2::updateBehavior(
           break;
         }
         case ATTACK_DASH_RETURN: {
-          // Play the first 2 frames of the dash animation, then return to idle
+          // play the first 2 frames of the dash animation, then return to idle
           mStateTimer -= deltaTime;
           if (mStateTimer <= 0.0f) {
             enterIdle();
@@ -497,4 +497,3 @@ void Boss2::render(double /*deltaTime*/, const GameContext& ctx) {
   (void)ctx;
 #endif
 }
-

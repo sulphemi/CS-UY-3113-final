@@ -6,3 +6,4 @@ raylib_app_debug.exe
 
 # object files
 *.o
+*.d

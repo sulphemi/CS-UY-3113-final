@@ -19,7 +19,9 @@ void GameContext::switchBGM(Music* nextMusic, float seekSeconds) {
   mCurrentBGM = nextMusic;
   SetMusicVolume(*mCurrentBGM, BGM_VOLUME);
   PlayMusicStream(*mCurrentBGM);
-  SeekMusicStream(*mCurrentBGM, seekSeconds);
+  if (seekSeconds >= 0.0f) {
+    SeekMusicStream(*mCurrentBGM, seekSeconds);
+  }
   UpdateMusicStream(*mCurrentBGM);
 }
 
@@ -58,9 +60,9 @@ void GameContext::setupGameCamera(const Scene* scene) {
 
 void GameContext::startGame() {
   mGameState.hp = mGameState.maxHp;
-  mRoom->initialise();
-  setupGameCamera(mRoom.get());
-  mCurrentScene = mRoom.get();
+  mLevel8thFloor->initialise();
+  setupGameCamera(mLevel8thFloor.get());
+  mCurrentScene = mLevel8thFloor.get();
 }
 
 void GameContext::triggerDead() {
@@ -89,7 +91,7 @@ void GameContext::retryLastRoom() {
   mDialogue.mCurrentIndex = 0;
   mDialogue.mJustClosed = false;
 
-  Scene* targetRoom = mLastRoom ? mLastRoom : mRoom.get();
+  Scene* targetRoom = mLastRoom ? mLastRoom : mLevel8thFloor.get();
   mCurrentScene = targetRoom;
   mCurrentScene->initialise();
   setupGameCamera(mCurrentScene);
@@ -116,7 +118,7 @@ void GameContext::reset() {
   mDialogue.mJustClosed = false;
   mMainMenu = std::make_unique<MainMenu>(*this);
   mMainMenu->initialise();
-  mRoom->initialise();
+  mLevel8thFloor->initialise();
   mCurrentScene = mMainMenu.get();
   if (mCurrentBGM != &mBGM) {
     switchBGM(&mBGM, 0.0f);
@@ -140,6 +142,7 @@ void GameContext::init() {
   SetMusicVolume(mBGM, BGM_VOLUME);
   SetMusicVolume(mRoom2BGM, 0.0f);
   SetMusicVolume(mRoom3BGM, 0.0f);
+  SeekMusicStream(mRoom3BGM, ROOM3_BGM_START_TIME);
   mCurrentBGM = &mBGM;
   PlayMusicStream(*mCurrentBGM);
 
@@ -226,7 +229,7 @@ void GameContext::init() {
   mFallMenu =
       std::make_unique<EndScreen>(*this, &mEndFallTexture, nullptr, true);
 
-  mRoom = std::make_unique<GameLevel>(
+  mLevel8thFloor = std::make_unique<Level8thFloor>(
       *this,
       std::vector<Platform>{
           Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
@@ -245,7 +248,7 @@ void GameContext::init() {
       }
   );
 
-  mRoom3 = std::make_unique<Room3Level>(
+  mLevelDomainExp2 = std::make_unique<LevelDomainExp2>(
       *this,
       std::vector<Platform>{
           Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f}),
@@ -254,7 +257,7 @@ void GameContext::init() {
       400.0f,
       &mRoom3BgTexture,
       [this](GameLevel& level) {
-        switchBGM(&mRoom3BGM, ROOM3_BGM_START_TIME);
+        switchBGM(&mRoom3BGM, -1.0f);
         level.mEnemies.push_back(
             std::make_unique<Boss2>(
                 mBossAtlas.get(), Vector2{.x = 0.0f, .y = 74.0f}
@@ -263,14 +266,14 @@ void GameContext::init() {
       }
   );
 
-  mRoom2 = std::make_unique<Room2Level>(
+  mLevelDomainExp1 = std::make_unique<LevelDomainExp1>(
       *this,
       std::vector<Platform>{
           Platform({.x = 0.0f, .y = 100.0f}, {.x = 320.0f, .y = 4.0f})
       },
       Vector2{.x = 0.0f, .y = 79.0f},
       ROOM2_DURATION,
-      mRoom3.get(),
+      mLevelDomainExp2.get(),
       TransitionOptions{
           .mOutShader = &mFadeShader,
           .mInShader = &mFadeShader,
@@ -283,7 +286,7 @@ void GameContext::init() {
       [this](GameLevel& /*level*/) { switchBGM(&mRoom2BGM, 0.0f); }
   );
 
-  mRoom->initialise();
+  mLevel8thFloor->initialise();
 
   reset();
 }
@@ -388,9 +391,9 @@ void GameContext::shutdown() {
   mWinMenu.reset();
   mDeadMenu.reset();
   mFallMenu.reset();
-  mRoom2.reset();
-  mRoom3.reset();
-  mRoom.reset();
+  mLevelDomainExp1.reset();
+  mLevelDomainExp2.reset();
+  mLevel8thFloor.reset();
   mPlasmaShader.unload();
   mAuraShader.unload();
   mExplodeShader.unload();

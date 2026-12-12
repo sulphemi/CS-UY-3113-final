@@ -86,9 +86,9 @@ struct GameContext {
   std::unique_ptr<EndScreen> mWinMenu;
   std::unique_ptr<EndScreen> mDeadMenu;
   std::unique_ptr<EndScreen> mFallMenu;
-  std::unique_ptr<GameLevel> mRoom;
-  std::unique_ptr<GameLevel> mRoom3;
-  std::unique_ptr<GameLevel> mRoom2;
+  std::unique_ptr<GameLevel> mLevel8thFloor;
+  std::unique_ptr<GameLevel> mLevelDomainExp2;
+  std::unique_ptr<GameLevel> mLevelDomainExp1;
 
   void init();
   void shutdown();

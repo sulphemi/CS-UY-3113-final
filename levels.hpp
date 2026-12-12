@@ -45,6 +45,13 @@ struct GameLevel : Scene {
   bool getCameraBounds(Rectangle& outBounds) const override;
 };
 
+struct Level8thFloor : public GameLevel {
+  using GameLevel::GameLevel;
+
+  void defeatEnemy(size_t index) override;
+  void processInput(float deltaTime) override;
+};
+
 struct TimedGameLevel : public GameLevel {
   Scene* mNextScene = nullptr;
   float mDuration = 0.0f;
@@ -101,7 +108,7 @@ struct DiagonalSlash {
   void render(const Texture2D& pixelTexture) const;
 };
 
-struct Room2Level : public TimedGameLevel {
+struct LevelDomainExp1 : public TimedGameLevel {
   enum Phase : unsigned char { PHASE_1, PHASE_2 };
 
   static constexpr float PHASE_2_START_TIME = 31.0f;
@@ -146,7 +153,7 @@ struct Room2Level : public TimedGameLevel {
   void renderRoomExtras() const override;
 };
 
-struct Room3Level : public GameLevel {
+struct LevelDomainExp2 : public GameLevel {
   float mPlasmaTime = 0.0f;
 
   using GameLevel::GameLevel;
@@ -157,4 +164,8 @@ struct Room3Level : public GameLevel {
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;
   float getCameraZoom() const override { return SCREEN_SCALE; }
+  bool getCameraBounds(Rectangle& outBounds) const override {
+    outBounds = {.x = -320.0f, .y = -180.0f, .width = 640.0f, .height = 360.0f};
+    return true;
+  }
 };

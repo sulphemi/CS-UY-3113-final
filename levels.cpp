@@ -27,6 +27,11 @@ GameLevel::GameLevel(
 
 void GameLevel::defeatEnemy(size_t index) {
   if (index >= mEnemies.size()) return;
+  mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
+}
+
+void Level8thFloor::defeatEnemy(size_t index) {
+  if (index >= mEnemies.size()) return;
   const Vector2 interactablePos = mEnemies[index]->mPosition;
   GameContext& ctx = mCtx;
   mInteractables.push_back(
@@ -60,7 +65,7 @@ void GameLevel::defeatEnemy(size_t index) {
                 ctx,
                 [&ctx, interactablePos]() {
                   ctx.mTransition.start(
-                      ctx.mRoom2.get(),
+                      ctx.mLevelDomainExp1.get(),
                       ctx,
                       TransitionOptions{
                           .mOutShader = &ctx.mExplodeShader,
@@ -115,8 +120,12 @@ void GameLevel::initialise() {
 
 void GameLevel::processInput(float /*deltaTime*/) {
   mPlayer.processInput();
+}
+
+void Level8thFloor::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
   // temporary debug feature, remove later
-  if (this == mCtx.mRoom.get() && IsKeyPressed(KEY_END)) {
+  if (IsKeyPressed(KEY_END)) {
     while (!mEnemies.empty()) {
       mEnemies[0]->mHp = 0;
       defeatEnemy(0);
@@ -527,7 +536,7 @@ void DiagonalSlash::render(const Texture2D& pixelTexture) const {
 #endif
 }
 
-void Room2Level::initialise() {
+void LevelDomainExp1::initialise() {
   TimedGameLevel::initialise();
   mPhase = PHASE_1;
   mAuraTime = 0.0f;
@@ -546,7 +555,7 @@ void Room2Level::initialise() {
   );
 }
 
-void Room2Level::enterPhase2() {
+void LevelDomainExp1::enterPhase2() {
   mPhase = PHASE_2;
   mAuraTime = 0.0f;
   mAuraStartup = -0.15f;
@@ -561,15 +570,15 @@ void Room2Level::enterPhase2() {
   }
 }
 
-void Room2Level::spawnSlashInTriplet() {
+void LevelDomainExp1::spawnSlashInTriplet() {
   if (mPlatforms.empty()) return;
   const Platform& floor = mPlatforms[0];
-  const float platLeft = floor.mPosition.x + floor.mHitbox.mOffset.x -
-                         floor.mHitbox.mDim.x / 2.0f;
-  const float platRight = floor.mPosition.x + floor.mHitbox.mOffset.x +
-                          floor.mHitbox.mDim.x / 2.0f;
-  const float platTop = floor.mPosition.y + floor.mHitbox.mOffset.y -
-                        floor.mHitbox.mDim.y / 2.0f;
+  const float platLeft =
+      floor.mPosition.x + floor.mHitbox.mOffset.x - floor.mHitbox.mDim.x / 2.0f;
+  const float platRight =
+      floor.mPosition.x + floor.mHitbox.mOffset.x + floor.mHitbox.mDim.x / 2.0f;
+  const float platTop =
+      floor.mPosition.y + floor.mHitbox.mOffset.y - floor.mHitbox.mDim.y / 2.0f;
 
   const float edgeMargin = 16.0f;
   const float minX = platLeft + edgeMargin;
@@ -600,7 +609,7 @@ void Room2Level::spawnSlashInTriplet() {
   );
 }
 
-void Room2Level::updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
+void LevelDomainExp1::updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
   if (mPhase == PHASE_1) {
     if (mElapsed >= mNextTripletTime &&
         mElapsed < PHASE_2_START_TIME - SLASH_CUTOFF_MARGIN) {
@@ -649,7 +658,7 @@ void Room2Level::updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
   }
 }
 
-void Room2Level::updatePhase2Effects(float deltaTime) {
+void LevelDomainExp1::updatePhase2Effects(float deltaTime) {
   mAuraTime += deltaTime;
   if (mAuraStartup < AURA_MAX_STARTUP) {
     mAuraStartup = std::fmin(
@@ -661,18 +670,17 @@ void Room2Level::updatePhase2Effects(float deltaTime) {
   }
 }
 
-void Room2Level::applyAuraPush() {
+void LevelDomainExp1::applyAuraPush() {
   const float dx = mPlayer.mPosition.x - mBossPosition.x;
   const float dist = std::fabs(dx);
-  const float pushDir = (dist > 0.001f)
-                            ? (dx > 0.0f ? 1.0f : -1.0f)
-                            : (mPlayer.mFacingRight ? -1.0f : 1.0f);
+  const float pushDir = (dist > 0.001f) ? (dx > 0.0f ? 1.0f : -1.0f)
+                                        : (mPlayer.mFacingRight ? -1.0f : 1.0f);
   const float t = clamp(dist / AURA_MAX_DIST, 0.0f, 1.0f);
   const float pushSpeed = AURA_MAX_PUSH + (AURA_MIN_PUSH - AURA_MAX_PUSH) * t;
   mPlayer.mExternalVelocityX = pushDir * pushSpeed;
 }
 
-void Room2Level::update(float deltaTime) {
+void LevelDomainExp1::update(float deltaTime) {
   if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
     enterPhase2();
   }
@@ -701,7 +709,7 @@ void Room2Level::update(float deltaTime) {
   }
 }
 
-void Room2Level::updateTransition(float deltaTime) {
+void LevelDomainExp1::updateTransition(float deltaTime) {
   TimedGameLevel::updateTransition(deltaTime);
   updatePhase1Slashes(deltaTime, false);
   if (mPhase == PHASE_2) {
@@ -709,7 +717,7 @@ void Room2Level::updateTransition(float deltaTime) {
   }
 }
 
-void Room2Level::renderBackground() const {
+void LevelDomainExp1::renderBackground() const {
   if (mPhase == PHASE_2 && mBgTexture) {
     const float bgW = static_cast<float>(mBgTexture->width);
     const float bgH = static_cast<float>(mBgTexture->height);
@@ -735,7 +743,7 @@ void Room2Level::renderBackground() const {
   GameLevel::renderBackground();
 }
 
-void Room2Level::renderRoomExtras() const {
+void LevelDomainExp1::renderRoomExtras() const {
   for (const DiagonalSlash& slash : mSlashes) {
     slash.render(mCtx.mPixelTexture);
   }
@@ -749,28 +757,28 @@ void Room2Level::renderRoomExtras() const {
   }
 }
 
-void Room3Level::initialise() {
+void LevelDomainExp2::initialise() {
   GameLevel::initialise();
   mPlasmaTime = 0.0f;
 }
 
-void Room3Level::defeatEnemy(size_t index) {
+void LevelDomainExp2::defeatEnemy(size_t index) {
   if (index >= mEnemies.size()) return;
   mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
   mCtx.triggerWin();
 }
 
-void Room3Level::update(float deltaTime) {
+void LevelDomainExp2::update(float deltaTime) {
   mPlasmaTime += deltaTime;
   GameLevel::update(deltaTime);
 }
 
-void Room3Level::updateTransition(float deltaTime) {
+void LevelDomainExp2::updateTransition(float deltaTime) {
   mPlasmaTime += deltaTime;
   GameLevel::updateTransition(deltaTime);
 }
 
-void Room3Level::renderBackground() const {
+void LevelDomainExp2::renderBackground() const {
   const float zoom = (mCtx.mCamera.zoom > 0.0f) ? mCtx.mCamera.zoom : 1.0f;
   const float viewW = static_cast<float>(SCREEN_WIDTH) / zoom;
   const float viewH = static_cast<float>(SCREEN_HEIGHT) / zoom;
@@ -780,8 +788,8 @@ void Room3Level::renderBackground() const {
   const float top = mCtx.mCamera.target.y - mCtx.mCamera.offset.y / zoom;
 
   const Vector2 offset = {
-      (left + viewW * 0.5f) / viewH,
-      (top + viewH * 0.5f) / viewH,
+      .x = (left + viewW * 0.5f) / viewH,
+      .y = (top + viewH * 0.5f) / viewH,
   };
   mCtx.mPlasmaShader.begin(aspect, mPlasmaTime, offset);
   DrawTexturePro(
@@ -794,4 +802,3 @@ void Room3Level::renderBackground() const {
   );
   mCtx.mPlasmaShader.end();
 }
-

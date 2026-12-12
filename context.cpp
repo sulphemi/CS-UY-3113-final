@@ -193,10 +193,10 @@ void GameContext::init() {
   mRoom2BgTexture = LoadTexture("assets/sprites/bg/room2bg.png");
   mRoom3BgTexture = LoadTexture("assets/sprites/bg/room3bg.png");
 
-  mFadeShader.load("shaders/fade.glsl");
-  mExplodeShader.load("shaders/explode.glsl");
-  mAuraShader.load("shaders/aura.glsl");
-  mPlasmaShader.load("shaders/plasma.glsl");
+  mFadeShader.load("assets/shaders/fade.glsl");
+  mExplodeShader.load("assets/shaders/explode.glsl");
+  mAuraShader.load("assets/shaders/aura.glsl");
+  mPlasmaShader.load("assets/shaders/plasma.glsl");
 
   mWinMenu =
       std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);

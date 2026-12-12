@@ -32,10 +32,7 @@ int main() {
         ctx.mDialogue.processInput(ctx);
         break;
       case TRANSITION:
-        if (WindowShouldClose()) {
-          ctx.mAppStatus = TERMINATED;
-          break;
-        }
+        ctx.processInput(deltaTime);
         ctx.updateTransition(deltaTime);
         ctx.render(deltaTime);
         break;

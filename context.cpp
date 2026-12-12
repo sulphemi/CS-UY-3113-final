@@ -342,7 +342,7 @@ void GameContext::updateTransition(float deltaTime) {
 
   while (deltaTime >= FIXED_TIMESTEP) {
     if (mCurrentScene) {
-      mCurrentScene->updateTransition(FIXED_TIMESTEP);
+      mCurrentScene->update(FIXED_TIMESTEP);
     }
     const bool finished = mTransition.update(FIXED_TIMESTEP, *this);
     deltaTime -= FIXED_TIMESTEP;
@@ -350,6 +350,8 @@ void GameContext::updateTransition(float deltaTime) {
       break;
     }
   }
+
+  updateCameraTarget(mCurrentScene);
 
   mTimeAccumulator = deltaTime;
 }

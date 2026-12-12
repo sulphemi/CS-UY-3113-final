@@ -505,6 +505,7 @@ struct Player : public PhysicsEntity {
     }
   }
 
+  // TODO: decouple actions from button press, add input buffers
   void processInput() {
     if (mHurtTimer > 0.0f) {
       mVelocity.x = 0.0f;
@@ -556,7 +557,7 @@ struct Player : public PhysicsEntity {
       mIsGrounded = false;
     }
 
-    if (IsKeyPressed(KEY_X) && mAttackCooldown <= 0.0f) {
+    if (IsKeyPressed(KEY_X) && mAttackCooldown <= 0.0f && mIsGrounded) {
       mAttackTimer = mAttackDuration;
       mAttackCooldown = mAttackCooldownDuration;
       mAttackHitboxSpawned = false;
@@ -564,11 +565,6 @@ struct Player : public PhysicsEntity {
         mPlayerAtlas->mSprites[PlayerState::ATTACK]->mCurrentFrame = 0;
         mPlayerAtlas->mSprites[PlayerState::ATTACK]->mElapsedTime = 0.0;
       }
-    }
-
-    // TODO: temporary, remove later
-    if (!mForceSlowWalk && IsKeyPressed(KEY_SPACE)) {
-      mIsSlowWalking = !mIsSlowWalking;
     }
   }
 
@@ -768,12 +764,12 @@ extern std::unique_ptr<BossAtlas> gBossAtlas;
 
 struct Boss1 : public PhysicsEntity {
   static constexpr float ATTACK_RANGE = 35.0f;
-  static constexpr float DASH_MIN_RANGE = 200.0f;
+  static constexpr float DASH_MIN_RANGE = 100.0f;
   static constexpr float WALK_SPEED = 45.0f;
   static constexpr float RUN_SPEED = 175.0f;
   static constexpr float IDLE_MIN_DURATION = 0.3f;
   static constexpr float IDLE_MAX_DURATION = 1.0f;
-  static constexpr int DASH_TELEPORT_FRAME = 4;
+  static constexpr int DASH_TELEPORT_FRAME = 3;
   static constexpr float DASH_DURATION = 8.0f / 12.0f;
   static constexpr float ATTACK1_DURATION = 7.0f / 12.0f;
   static constexpr float ATTACK2_DURATION = 7.0f / 12.0f;
@@ -852,7 +848,7 @@ struct Boss1 : public PhysicsEntity {
         mStateTimer -= deltaTime;
         if (mStateTimer <= 0.0f) {
           if (!inRange) {
-            if (std::fabs(dx) > DASH_MIN_RANGE && randi(0, 1) == 0) {
+            if (std::fabs(dx) > DASH_MIN_RANGE) {
               mBehaviorState = BEHAVIOR_DASH;
               mStateTimer = DASH_DURATION;
               mDashTeleported = false;
@@ -2207,7 +2203,7 @@ struct Room2Level : public TimedGameLevel {
         }
       }
       if (mSlashes[i].mStage == DiagonalSlash::DONE) {
-        mSlashes.erase(mSlashes.begin() + static_cast<ptrdiff_t>(i));
+        mSlashes.erase(mSlashes.begin() + i);
         continue;
       }
       i++;

@@ -2,6 +2,7 @@
 SRCS = $(wildcard *.cpp)
 OBJS = $(SRCS:.cpp=.o)
 OBJS_DEBUG = $(SRCS:.cpp=_debug.o)
+DEPS = $(OBJS:.o=.d) $(OBJS_DEBUG:.o=.d)
 TARGET = raylib_app
 TARGET_DEBUG = raylib_app_debug
 
@@ -10,7 +11,7 @@ UNAME_S := $(shell uname -s)
 
 # Default values
 CXX = g++
-CXXFLAGS = -std=c++23
+CXXFLAGS = -std=c++23 -MMD -MP
 DEBUG_FLAGS = -DDEBUG -g -O1 -fno-omit-frame-pointer
 
 # Raylib configuration using pkg-config
@@ -51,11 +52,7 @@ all: $(TARGET)
 %_debug.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -c $< -o $@
 
-main_debug.o: main.cpp cat.hpp
-	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) -c $< -o $@
-
-main.o: main.cpp cat.hpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+-include $(DEPS)
 
 # Build rule
 $(TARGET): $(OBJS)
@@ -66,7 +63,7 @@ $(TARGET_DEBUG): $(OBJS_DEBUG)
 
 # Clean rule
 clean:
-	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET).exe $(TARGET_DEBUG) $(TARGET_DEBUG).exe
+	rm -f $(OBJS) $(OBJS_DEBUG) $(DEPS) $(TARGET) $(TARGET).exe $(TARGET_DEBUG) $(TARGET_DEBUG).exe
 
 # Run rule
 run: $(TARGET)

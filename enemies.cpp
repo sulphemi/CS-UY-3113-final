@@ -359,6 +359,7 @@ void Boss2::startDashAttack(GameContext& ctx) {
 }
 
 void Boss2::onHit(float /*knockbackDir*/, GameContext& ctx) {
+  if (mBehaviorState != BEHAVIOR_IDLE) return;
   PlaySound(ctx.mSwordClashSound);
   mBlockVisualTimer = BLOCK_DURATION;
   if (mBossAtlas) {

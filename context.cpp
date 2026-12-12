@@ -134,7 +134,7 @@ void GameContext::init() {
   InitAudioDevice();
   SetTargetFPS(FPS);
 
-  mBGM = LoadMusicStream("assets/sounds/pompeii.mp3");
+  mBGM = LoadMusicStream("assets/sounds/hakujo-rensa.mp3");
   mRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
   mRoom2BGM.looping = false;
   mRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");

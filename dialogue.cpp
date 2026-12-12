@@ -56,7 +56,7 @@ void Dialogue::render(
         mLines[mCurrentIndex].first,
         YELLOW,
         Vector2{.x = margin + 24.0f, .y = boxY + 18.0f},
-        2.0f
+        0.5f
     );
   }
   drawText(
@@ -64,7 +64,6 @@ void Dialogue::render(
       mLines[mCurrentIndex].second,
       WHITE,
       Vector2{.x = margin + 24.0f, .y = boxY + 60.0f},
-      2.0f
+      0.5f
   );
 }
-

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "variables.hpp"
+
 Color lerpColor(Color a, Color b, float t) {
   return Color{
       .r = static_cast<unsigned char>(a.r + (b.r - a.r) * t),
@@ -17,8 +19,7 @@ float clamp(float x, float min, float max) {
 }
 
 float randf(float min, float max) {
-  float rand01 =
-      static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
+  float rand01 = static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
   return rand01 * (max - min) + min;
 }
 
@@ -75,6 +76,7 @@ void drawText(
 ) {
   constexpr int COLS = 32;
   constexpr int ROWS = 3;
+  const float effectiveScale = scale * SCREEN_SCALE;
   const float cellW = static_cast<float>(fontTexture.width) / COLS;
   const float cellH = static_cast<float>(fontTexture.height) / ROWS;
 
@@ -83,11 +85,11 @@ void drawText(
   for (char c : text) {
     if (c == '\n') {
       cursorX = position.x;
-      cursorY += cellH * scale;
+      cursorY += cellH * effectiveScale;
       continue;
     }
     if (c <= 32 || c > 126) {
-      cursorX += cellW * scale;
+      cursorX += cellW * effectiveScale;
       continue;
     }
     const int idx = c - 32;
@@ -104,14 +106,13 @@ void drawText(
         Rectangle{
             .x = cursorX,
             .y = cursorY,
-            .width = cellW * scale,
-            .height = cellH * scale,
+            .width = cellW * effectiveScale,
+            .height = cellH * effectiveScale,
         },
         Vector2{.x = 0.0f, .y = 0.0f},
         0.0f,
         color
     );
-    cursorX += cellW * scale;
+    cursorX += cellW * effectiveScale;
   }
 }
-

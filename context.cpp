@@ -52,7 +52,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
       .y = SCREEN_HEIGHT / 2.0f,
   };
   mCamera.rotation = 0.0f;
-  mCamera.zoom = SCREEN_SCALE * 2.0f;
+  mCamera.zoom = scene->getCameraZoom();
   updateCameraTarget(scene);
 }
 
@@ -217,7 +217,7 @@ void GameContext::init() {
   mFadeShader.load("assets/shaders/fade.glsl");
   mExplodeShader.load("assets/shaders/explode.glsl");
   mAuraShader.load("assets/shaders/aura.glsl");
-  mPlasmaShader.load("assets/shaders/plasma.glsl");
+  mPlasmaShader.load("assets/shaders/taiji.glsl");
 
   mWinMenu =
       std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);

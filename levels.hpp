@@ -9,6 +9,7 @@
 #include "renderable.hpp"
 #include "scene.hpp"
 #include "shaders.hpp"
+#include "variables.hpp"
 
 struct GameLevel : Scene {
   std::vector<Platform> mPlatforms;
@@ -141,6 +142,7 @@ struct Room2Level : public TimedGameLevel {
   void update(float deltaTime) override;
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;
+  float getCameraZoom() const override { return SCREEN_SCALE * 2.0f; }
   void renderRoomExtras() const override;
 };
 
@@ -154,5 +156,5 @@ struct Room3Level : public GameLevel {
   void update(float deltaTime) override;
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;
+  float getCameraZoom() const override { return SCREEN_SCALE; }
 };
-

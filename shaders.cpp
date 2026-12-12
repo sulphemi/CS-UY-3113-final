@@ -140,6 +140,7 @@ void PlasmaShader::load(const char* fragmentPath) {
   mShader = LoadShader(nullptr, fragmentPath);
   mAspectLoc = GetShaderLocation(mShader, "u_aspect");
   mTimeLoc = GetShaderLocation(mShader, "u_time");
+  mOffsetLoc = GetShaderLocation(mShader, "u_offset");
   mLoaded = true;
 }
 
@@ -150,13 +151,16 @@ void PlasmaShader::unload() {
   }
 }
 
-void PlasmaShader::begin(float aspect, float time) const {
+void PlasmaShader::begin(float aspect, float time, Vector2 offset) const {
   if (!mLoaded) return;
   if (mAspectLoc >= 0) {
     SetShaderValue(mShader, mAspectLoc, &aspect, SHADER_UNIFORM_FLOAT);
   }
   if (mTimeLoc >= 0) {
     SetShaderValue(mShader, mTimeLoc, &time, SHADER_UNIFORM_FLOAT);
+  }
+  if (mOffsetLoc >= 0) {
+    SetShaderValue(mShader, mOffsetLoc, &offset, SHADER_UNIFORM_VEC2);
   }
   BeginShaderMode(mShader);
 }
@@ -201,7 +205,7 @@ bool RoomTransition::update(float deltaTime, GameContext& ctx) {
       if (mTargetScene) {
         ctx.mCurrentScene = mTargetScene;
         ctx.mCurrentScene->initialise();
-        ctx.updateCameraTarget(ctx.mCurrentScene);
+        ctx.setupGameCamera(ctx.mCurrentScene);
       }
     } else {
       mProgress = clamp(mElapsed / mOptions.mOutDuration, 0.0f, 1.0f);

@@ -144,6 +144,7 @@ void Goal::trigger(GameContext& ctx) const {
   if (mNextScene) {
     ctx.mCurrentScene = mNextScene;
     ctx.mCurrentScene->initialise();
+    ctx.setupGameCamera(ctx.mCurrentScene);
   }
 }
 

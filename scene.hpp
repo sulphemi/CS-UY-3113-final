@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "variables.hpp"
 
 struct GameContext;
 
@@ -23,4 +24,5 @@ struct Scene {
   virtual void shutdown() = 0;
   virtual const Vector2* getCameraTarget() const { return nullptr; }
   virtual bool getCameraBounds(Rectangle& /*outBounds*/) const { return false; }
+  virtual float getCameraZoom() const { return static_cast<float>(SCREEN_SCALE) * 2.0f; }
 };

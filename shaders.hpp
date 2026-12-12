@@ -49,11 +49,12 @@ struct PlasmaShader {
   Shader mShader = {};
   int mAspectLoc = -1;
   int mTimeLoc = -1;
+  int mOffsetLoc = -1;
   bool mLoaded = false;
 
   void load(const char* fragmentPath);
   void unload();
-  void begin(float aspect, float time) const;
+  void begin(float aspect, float time, Vector2 offset = {0.0f, 0.0f}) const;
   void end() const;
 };
 

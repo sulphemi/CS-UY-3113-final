@@ -779,7 +779,11 @@ void Room3Level::renderBackground() const {
   const float left = mCtx.mCamera.target.x - mCtx.mCamera.offset.x / zoom;
   const float top = mCtx.mCamera.target.y - mCtx.mCamera.offset.y / zoom;
 
-  mCtx.mPlasmaShader.begin(aspect, mPlasmaTime);
+  const Vector2 offset = {
+      (left + viewW * 0.5f) / viewH,
+      (top + viewH * 0.5f) / viewH,
+  };
+  mCtx.mPlasmaShader.begin(aspect, mPlasmaTime, offset);
   DrawTexturePro(
       mCtx.mPixelTexture,
       Rectangle{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f},

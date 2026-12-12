@@ -355,7 +355,12 @@ void GameLevel::renderUI() {
 }
 
 const Vector2* GameLevel::getCameraTarget() const {
-  return &mPlayer.mPosition;
+  mCameraTarget = mPlayer.mPosition;
+  if (const RectangleHitbox* hitbox = mPlayer.getHitbox()) {
+    mCameraTarget.x += hitbox->mOffset.x;
+    mCameraTarget.y += hitbox->mOffset.y;
+  }
+  return &mCameraTarget;
 }
 
 bool GameLevel::getCameraBounds(Rectangle& outBounds) const {

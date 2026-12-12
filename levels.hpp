@@ -19,6 +19,7 @@ struct GameLevel : Scene {
   float mFallBoundary;
   const Texture2D* mBgTexture;
   std::function<void(GameLevel&)> mOnInit;
+  mutable Vector2 mCameraTarget = {};
 
   GameLevel(
       GameContext& ctx,

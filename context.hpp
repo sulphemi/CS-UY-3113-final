@@ -95,6 +95,7 @@ struct GameContext {
   void playSlashSound();
   void switchBGM(Music* nextMusic, float seekSeconds = 0.0f);
   void setupGameCamera(const Scene* scene);
+  void updateCameraTarget(const Scene* scene);
   void startGame();
   void triggerDead();
   void triggerFall();
@@ -108,4 +109,3 @@ struct GameContext {
   void updateTransition(float deltaTime);
   void render(double deltaTime);
 };
-

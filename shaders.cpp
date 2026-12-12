@@ -201,9 +201,7 @@ bool RoomTransition::update(float deltaTime, GameContext& ctx) {
       if (mTargetScene) {
         ctx.mCurrentScene = mTargetScene;
         ctx.mCurrentScene->initialise();
-        if (const Vector2* target = ctx.mCurrentScene->getCameraTarget()) {
-          ctx.mCamera.target = *target;
-        }
+        ctx.updateCameraTarget(ctx.mCurrentScene);
       }
     } else {
       mProgress = clamp(mElapsed / mOptions.mOutDuration, 0.0f, 1.0f);

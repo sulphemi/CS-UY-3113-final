@@ -22,4 +22,5 @@ struct Scene {
   virtual void renderUI() {}
   virtual void shutdown() = 0;
   virtual const Vector2* getCameraTarget() const { return nullptr; }
+  virtual bool getCameraBounds(Rectangle& /*outBounds*/) const { return false; }
 };

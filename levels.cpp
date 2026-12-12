@@ -358,6 +358,21 @@ const Vector2* GameLevel::getCameraTarget() const {
   return &mPlayer.mPosition;
 }
 
+bool GameLevel::getCameraBounds(Rectangle& outBounds) const {
+  if (!mBgTexture || mBgTexture->width <= 0 || mBgTexture->height <= 0) {
+    return false;
+  }
+  const float w = static_cast<float>(mBgTexture->width);
+  const float h = static_cast<float>(mBgTexture->height);
+  outBounds = {
+      .x = -w / 2.0f,
+      .y = -h / 2.0f,
+      .width = w,
+      .height = h,
+  };
+  return true;
+}
+
 TimedGameLevel::TimedGameLevel(
     GameContext& ctx,
     std::vector<Platform> platforms,

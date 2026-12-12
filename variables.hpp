@@ -29,7 +29,7 @@ constexpr float BGM_VOLUME = 0.33f;
 constexpr float ROOM2_DURATION = 64.37f;
 constexpr float ROOM3_BGM_START_TIME = 58.174f;
 
-constexpr int PLAYER_MAX_HP = 6;
+constexpr int PLAYER_MAX_HP = 10;
 constexpr int BOSS_MAX_HP = 30;
 constexpr int BOSS2_MAX_HP = 50;
 

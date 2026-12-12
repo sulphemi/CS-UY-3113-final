@@ -40,6 +40,7 @@ struct GameLevel : Scene {
   void renderUI() override;
   void shutdown() override {}
   const Vector2* getCameraTarget() const override;
+  bool getCameraBounds(Rectangle& outBounds) const override;
 };
 
 struct TimedGameLevel : public GameLevel {

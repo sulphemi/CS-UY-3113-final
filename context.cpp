@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "utils.hpp"
+
 const char* const TITLE = "cat";
 
 void GameContext::playSlashSound() {
@@ -21,6 +23,29 @@ void GameContext::switchBGM(Music* nextMusic, float seekSeconds) {
   UpdateMusicStream(*mCurrentBGM);
 }
 
+void GameContext::updateCameraTarget(const Scene* scene) {
+  if (!scene) return;
+  const Vector2* target = scene->getCameraTarget();
+  if (!target) return;
+
+  Vector2 clamped = *target;
+  Rectangle bounds = {};
+  if (scene->getCameraBounds(bounds) && mCamera.zoom > 0.0f) {
+    const float halfViewW = (SCREEN_WIDTH / 2.0f) / mCamera.zoom;
+    const float halfViewH = (SCREEN_HEIGHT / 2.0f) / mCamera.zoom;
+    const float minX = bounds.x + halfViewW;
+    const float maxX = bounds.x + bounds.width - halfViewW;
+    const float minY = bounds.y + halfViewH;
+    const float maxY = bounds.y + bounds.height - halfViewH;
+
+    clamped.x = (minX <= maxX) ? clamp(clamped.x, minX, maxX)
+                               : (bounds.x + bounds.width / 2.0f);
+    clamped.y = (minY <= maxY) ? clamp(clamped.y, minY, maxY)
+                               : (bounds.y + bounds.height / 2.0f);
+  }
+  mCamera.target = clamped;
+}
+
 void GameContext::setupGameCamera(const Scene* scene) {
   mCamera.offset = {
       .x = SCREEN_WIDTH / 2.0f,
@@ -28,11 +53,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
   };
   mCamera.rotation = 0.0f;
   mCamera.zoom = SCREEN_SCALE * 2.0f;
-  if (scene) {
-    if (const Vector2* target = scene->getCameraTarget()) {
-      mCamera.target = *target;
-    }
-  }
+  updateCameraTarget(scene);
 }
 
 void GameContext::startGame() {
@@ -306,11 +327,7 @@ void GameContext::update(float deltaTime) {
     }
   }
 
-  if (mCurrentScene) {
-    if (const Vector2* target = mCurrentScene->getCameraTarget()) {
-      mCamera.target = *target;
-    }
-  }
+  updateCameraTarget(mCurrentScene);
 
   mTimeAccumulator = deltaTime;
 }

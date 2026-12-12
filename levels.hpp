@@ -84,7 +84,7 @@ struct DiagonalSlash {
 
   static constexpr float WARNING_DURATION = 2.0f;
   static constexpr float WINDUP_DURATION = 0.35f;
-  static constexpr float ACTIVE_DURATION = 1.0f;
+  static constexpr float ACTIVE_DURATION = 0.4f;
   static constexpr float MAX_ACTIVE_WIDTH = 3.0f;
   static constexpr int HITBOX_ACTIVE_FRAMES = 3;
   static constexpr float SLASH_LENGTH = 900.0f;
@@ -93,12 +93,16 @@ struct DiagonalSlash {
   float mRotationDeg;
   Stage mStage = WARNING;
   float mStageTimer = 0.0f;
+  float mWarningDuration = WARNING_DURATION;
   int mActiveFrames = 0;
   bool mHasHitPlayer = false;
   AnimatedSprite mWarningSprite;
 
   DiagonalSlash(
-      Vector2 position, float rotationDeg, const Texture2D* warningTexture
+      Vector2 position,
+      float rotationDeg,
+      const Texture2D* warningTexture,
+      float warningDuration = WARNING_DURATION
   );
 
   float currentWidth() const;
@@ -166,6 +170,7 @@ struct LevelDomainExp2 : public GameLevel {
   void initialise() override;
   void defeatEnemy(size_t index) override;
   void spawnDashAttackSlashes(float startX, float range);
+  void spawnSlashAtX(float x);
   void update(float deltaTime) override;
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;

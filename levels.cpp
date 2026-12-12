@@ -453,18 +453,19 @@ void TimedGameLevel::updateTransition(float deltaTime) {
 }
 
 DiagonalSlash::DiagonalSlash(
-    Vector2 position, float rotationDeg, const Texture2D* warningTexture
+    Vector2 position,
+    float rotationDeg,
+    const Texture2D* warningTexture,
+    float warningDuration
 ) :
     mPosition(position),
     mRotationDeg(rotationDeg),
+    mWarningDuration(warningDuration),
     mWarningSprite(
         warningTexture, 2, 8.0, true, Vector2{.x = 4.5f, .y = 7.0f}
     ) {}
 
 float DiagonalSlash::currentWidth() const {
-  if (mStage == WINDUP) {
-    return WINDUP_WIDTH;
-  }
   if (mStage == ACTIVE) {
     return MAX_ACTIVE_WIDTH *
            (1.0f - clamp(mStageTimer / ACTIVE_DURATION, 0.0f, 1.0f));
@@ -473,7 +474,7 @@ float DiagonalSlash::currentWidth() const {
 }
 
 bool DiagonalSlash::hasActiveHurtbox() const {
-  return mStage == ACTIVE && currentWidth() >= MIN_HURTBOX_WIDTH;
+  return mStage == ACTIVE && mActiveFrames <= HITBOX_ACTIVE_FRAMES;
 }
 
 RotatedRectangleHitbox DiagonalSlash::getHurtbox() const {
@@ -491,8 +492,8 @@ void DiagonalSlash::update(float deltaTime, GameContext& ctx) {
 
   if (mStage == WARNING) {
     mWarningSprite.tick(deltaTime);
-    if (mStageTimer >= WARNING_DURATION) {
-      mStageTimer -= WARNING_DURATION;
+    if (mStageTimer >= mWarningDuration) {
+      mStageTimer -= mWarningDuration;
       mStage = WINDUP;
       ctx.playSlashSound();
     }
@@ -502,9 +503,11 @@ void DiagonalSlash::update(float deltaTime, GameContext& ctx) {
     if (mStageTimer >= WINDUP_DURATION) {
       mStageTimer -= WINDUP_DURATION;
       mStage = ACTIVE;
+      mActiveFrames = 0;
     }
   }
   if (mStage == ACTIVE) {
+    mActiveFrames++;
     if (mStageTimer >= ACTIVE_DURATION) {
       mStage = DONE;
     }
@@ -517,7 +520,7 @@ void DiagonalSlash::render(const Texture2D& pixelTexture) const {
         {.x = mPosition.x, .y = mPosition.y - 1.0f}, {.x = 1.0f, .y = 1.0f}
     );
   }
-  if (mStage == WINDUP || mStage == ACTIVE) {
+  if (mStage == ACTIVE) {
     const float width = currentWidth();
     if (width > 0.0f) {
       drawRotatedRectangle(
@@ -785,6 +788,18 @@ void LevelDomainExp2::spawnDashAttackSlashes(float startX, float range) {
         Vector2{.x = spawnX, .y = platTop}, rotationDeg, &mCtx.mWarningTexture
     );
   }
+}
+
+void LevelDomainExp2::spawnSlashAtX(float x) {
+  if (mPlatforms.empty()) return;
+  const Platform& floor = mPlatforms[0];
+  const float platTop =
+      floor.mPosition.y + floor.mHitbox.mOffset.y - floor.mHitbox.mDim.y / 2.0f;
+  const float sign = (randi(0, 1) == 0) ? -1.0f : 1.0f;
+  const float rotationDeg = sign * randf(SLASH_MIN_ANGLE, SLASH_MAX_ANGLE);
+  mSlashes.emplace_back(
+      Vector2{.x = x, .y = platTop}, rotationDeg, &mCtx.mWarningTexture, 0.5f
+  );
 }
 
 void LevelDomainExp2::update(float deltaTime) {

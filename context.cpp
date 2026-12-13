@@ -84,7 +84,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevelScaffolding.get();
+  GameLevel* startingLevel = mLevel8thFloor.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();
@@ -249,6 +249,7 @@ void GameContext::init() {
   mPixelTexture = LoadTexture("assets/sprites/pixel.png");
   mFontTexture = LoadTexture("assets/sprites/vt323.png");
   mWarningTexture = LoadTexture("assets/sprites/warning.png");
+  mInteractTexture = LoadTexture("assets/sprites/interact.png");
   mRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
   mRoom2BgTexture = LoadTexture("assets/sprites/bg/room2bg.png");
   mRoom3BgTexture = LoadTexture("assets/sprites/bg/room3bg.png");
@@ -651,6 +652,7 @@ void GameContext::shutdown() {
   mAuraShader.unload();
   mExplodeShader.unload();
   mFadeShader.unload();
+  UnloadTexture(mInteractTexture);
   UnloadTexture(mWarningTexture);
   UnloadTexture(mScaffoldingFgTexture);
   UnloadTexture(mScaffoldingBgTexture);

@@ -179,15 +179,6 @@ void Interactable::render(double /*deltaTime*/, const GameContext& ctx) {
         {.x = 1.0f, .y = 1.0f}
     );
   }
-  if (mPlayerInRange) {
-    drawText(
-        ctx.mFontTexture,
-        "Z",
-        WHITE,
-        {.x = mPosition.x - 4.0f, .y = mPosition.y - 36.0f},
-        0.5f
-    );
-  }
 #ifdef DEBUG
   if (mHitbox) {
     mHitbox->render(mPosition, ctx.mPixelTexture);

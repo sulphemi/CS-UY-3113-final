@@ -394,6 +394,39 @@ void GameLevel::renderUI() {
         bossHpRatio
     );
   }
+
+  for (const std::unique_ptr<Interactable>& interactable : mInteractables) {
+    if (interactable && interactable->mPlayerInRange) {
+      float worldX = interactable->mPosition.x;
+      float worldY = interactable->mPosition.y;
+      if (const auto* rect = dynamic_cast<const RectangleHitbox*>(
+              interactable->mHitbox.get()
+          )) {
+        worldX += rect->mOffset.x;
+        worldY += rect->mOffset.y - rect->mDim.y / 2.0f;
+      }
+      const Vector2 uv = worldToScreenUV(
+          {.x = worldX, .y = worldY}, mCtx.mCamera, SCREEN_WIDTH, SCREEN_HEIGHT
+      );
+      const float w = static_cast<float>(mCtx.mInteractTexture.width);
+      const float h = static_cast<float>(mCtx.mInteractTexture.height);
+      const float screenX = uv.x * static_cast<float>(SCREEN_WIDTH);
+      const float screenY = uv.y * static_cast<float>(SCREEN_HEIGHT);
+      DrawTexturePro(
+          mCtx.mInteractTexture,
+          Rectangle{.x = 0.0f, .y = 0.0f, .width = w, .height = h},
+          Rectangle{
+              .x = screenX - w / 2.0f,
+              .y = screenY - h,
+              .width = w,
+              .height = h,
+          },
+          Vector2{.x = 0.0f, .y = 0.0f},
+          0.0f,
+          WHITE
+      );
+    }
+  }
 }
 
 const Vector2* GameLevel::getCameraTarget() const {

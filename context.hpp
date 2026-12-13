@@ -91,6 +91,7 @@ struct GameContext {
   Texture2D mPixelTexture = {};
   Texture2D mFontTexture = {};
   Texture2D mWarningTexture = {};
+  Texture2D mInteractTexture = {};
 
   std::unique_ptr<MainMenu> mMainMenu;
   std::unique_ptr<EndScreen> mWinMenu;

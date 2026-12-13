@@ -248,6 +248,9 @@ void GameContext::init() {
   mSwordSlashShader.load(
       "assets/shaders/slash.glsl", SCREEN_WIDTH, SCREEN_HEIGHT
   );
+  mWaterShader.load(
+      "assets/shaders/water.glsl", SCREEN_WIDTH, SCREEN_HEIGHT
+  );
 
   mWinMenu =
       std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);
@@ -425,19 +428,73 @@ void GameContext::render(double /*deltaTime*/) {
   }
 
   const bool useSlashShader = !activeSlashes.empty();
+  auto* lvl1 = dynamic_cast<LevelDomainExp1*>(mCurrentScene);
+  auto* lvl2 = dynamic_cast<LevelDomainExp2*>(mCurrentScene);
+  auto* waterLevel = lvl1 ? static_cast<GameLevel*>(lvl1)
+                          : static_cast<GameLevel*>(lvl2);
+  const bool useWaterShader = mWaterShader.mLoaded && waterLevel != nullptr &&
+                              !waterLevel->mPlatforms.empty();
+
+  float waterY = 0.0f;
+  Vector2 waterRange = {.x = 0.0f, .y = 1.0f};
+  if (useWaterShader) {
+    const Platform& floor = waterLevel->mPlatforms[0];
+    const float platLeftX = floor.mPosition.x + floor.mHitbox.mOffset.x -
+                            floor.mHitbox.mDim.x / 2.0f;
+    const float platRightX = floor.mPosition.x + floor.mHitbox.mOffset.x +
+                             floor.mHitbox.mDim.x / 2.0f;
+    const float platTopY = floor.mPosition.y + floor.mHitbox.mOffset.y -
+                           floor.mHitbox.mDim.y / 2.0f;
+    const Vector2 uvLeft = worldToScreenUV(
+        {.x = platLeftX, .y = platTopY}, mCamera, SCREEN_WIDTH, SCREEN_HEIGHT
+    );
+    const Vector2 uvRight = worldToScreenUV(
+        {.x = platRightX, .y = platTopY}, mCamera, SCREEN_WIDTH, SCREEN_HEIGHT
+    );
+    waterY = 1.0f - uvLeft.y;
+    waterRange = {.x = uvLeft.x, .y = uvRight.x};
+
+    if (lvl1) lvl1->mSkipSlashes = true;
+    if (lvl2) lvl2->mSkipSlashes = true;
+    mWaterShader.beginScene();
+    BeginMode2D(mCamera);
+    waterLevel->render();
+    EndMode2D();
+    mWaterShader.endScene();
+    if (lvl1) lvl1->mSkipSlashes = false;
+    if (lvl2) lvl2->mSkipSlashes = false;
+  }
+
+  auto renderWaterSlashes = [&]() {
+    if (lvl1) lvl1->renderSlashes();
+    if (lvl2) lvl2->renderSlashes();
+  };
+
   if (useSlashShader) {
     mSwordSlashShader.beginScene();
-    BeginMode2D(mCamera);
-    if (mCurrentScene) {
-      mCurrentScene->render();
+    if (useWaterShader) {
+      mWaterShader.draw(waterY, waterRange);
+      BeginMode2D(mCamera);
+      renderWaterSlashes();
+      EndMode2D();
+    } else {
+      BeginMode2D(mCamera);
+      if (mCurrentScene) {
+        mCurrentScene->render();
+      }
+      EndMode2D();
     }
-    EndMode2D();
   }
 
   BeginDrawing();
 
   if (useSlashShader) {
     mSwordSlashShader.endSceneAndDraw(activeSlashes);
+  } else if (useWaterShader) {
+    mWaterShader.draw(waterY, waterRange);
+    BeginMode2D(mCamera);
+    renderWaterSlashes();
+    EndMode2D();
   } else {
     BeginMode2D(mCamera);
     if (mCurrentScene) {
@@ -474,6 +531,7 @@ void GameContext::shutdown() {
   mLevel8thFloor.reset();
   mPlasmaShader.unload();
   mSwordSlashShader.unload();
+  mWaterShader.unload();
   mAuraShader.unload();
   mExplodeShader.unload();
   mFadeShader.unload();

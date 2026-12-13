@@ -309,3 +309,64 @@ void SwordSlashShader::endSceneAndDraw(
   );
   EndShaderMode();
 }
+
+void WaterShader::load(
+    const char* fragmentPath, int screenWidth, int screenHeight
+) {
+  mShader = LoadShader(nullptr, fragmentPath);
+  mWaterYLoc = GetShaderLocation(mShader, "waterY");
+  mWaterRangeLoc = GetShaderLocation(mShader, "waterRange");
+  mTarget = LoadRenderTexture(screenWidth, screenHeight);
+  mLoaded = (mShader.id != 0 && mTarget.id != 0);
+}
+
+void WaterShader::unload() {
+  if (mTarget.id != 0) {
+    UnloadRenderTexture(mTarget);
+    mTarget = {};
+  }
+  if (mShader.id != 0) {
+    UnloadShader(mShader);
+    mShader = {};
+  }
+  mLoaded = false;
+}
+
+void WaterShader::beginScene() const {
+  if (!mLoaded) return;
+  BeginTextureMode(mTarget);
+  ClearBackground(BLACK);
+}
+
+void WaterShader::endScene() const {
+  if (!mLoaded) return;
+  EndTextureMode();
+}
+
+void WaterShader::draw(float waterY, Vector2 waterRange) const {
+  if (!mLoaded) return;
+
+  SetShaderValue(mShader, mWaterYLoc, &waterY, SHADER_UNIFORM_FLOAT);
+  SetShaderValue(mShader, mWaterRangeLoc, &waterRange, SHADER_UNIFORM_VEC2);
+
+  BeginShaderMode(mShader);
+  DrawTexturePro(
+      mTarget.texture,
+      Rectangle{
+          .x = 0.0f,
+          .y = 0.0f,
+          .width = static_cast<float>(mTarget.texture.width),
+          .height = -static_cast<float>(mTarget.texture.height),
+      },
+      Rectangle{
+          .x = 0.0f,
+          .y = 0.0f,
+          .width = static_cast<float>(mTarget.texture.width),
+          .height = static_cast<float>(mTarget.texture.height),
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      0.0f,
+      WHITE
+  );
+  EndShaderMode();
+}

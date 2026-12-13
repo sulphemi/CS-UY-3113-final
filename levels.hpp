@@ -141,6 +141,7 @@ struct LevelDomainExp1 : public TimedGameLevel {
   int mTripletRemaining = 0;
   float mTripletTimer = 0.0f;
   std::vector<float> mTripletUsedX;
+  mutable bool mSkipSlashes = false;
 
   using TimedGameLevel::TimedGameLevel;
 
@@ -155,6 +156,7 @@ struct LevelDomainExp1 : public TimedGameLevel {
   void renderBackground() const override;
   float getCameraZoom() const override { return SCREEN_SCALE * 2.0f; }
   void renderRoomExtras() const override;
+  void renderSlashes() const;
 };
 
 struct LevelDomainExp2 : public GameLevel {
@@ -164,6 +166,7 @@ struct LevelDomainExp2 : public GameLevel {
 
   float mPlasmaTime = 0.0f;
   std::vector<DiagonalSlash> mSlashes;
+  mutable bool mSkipSlashes = false;
 
   using GameLevel::GameLevel;
 
@@ -175,6 +178,7 @@ struct LevelDomainExp2 : public GameLevel {
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;
   void renderRoomExtras() const override;
+  void renderSlashes() const;
   float getCameraZoom() const override { return SCREEN_SCALE; }
   bool getCameraBounds(Rectangle& outBounds) const override {
     outBounds = {.x = -320.0f, .y = -180.0f, .width = 640.0f, .height = 360.0f};

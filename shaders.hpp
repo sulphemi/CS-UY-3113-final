@@ -76,6 +76,20 @@ struct SwordSlashShader {
   void endSceneAndDraw(const std::vector<Vector4>& slashes) const;
 };
 
+struct WaterShader {
+  Shader mShader = {};
+  RenderTexture2D mTarget = {};
+  int mWaterYLoc = -1;
+  int mWaterRangeLoc = -1;
+  bool mLoaded = false;
+
+  void load(const char* fragmentPath, int screenWidth, int screenHeight);
+  void unload();
+  void beginScene() const;
+  void endScene() const;
+  void draw(float waterY, Vector2 waterRange) const;
+};
+
 struct TransitionOptions {
   const TransitionShader* mOutShader = nullptr;
   const TransitionShader* mInShader = nullptr;

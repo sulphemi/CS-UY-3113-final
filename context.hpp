@@ -28,6 +28,7 @@ struct GameContext {
   AuraShader mAuraShader;
   PlasmaShader mPlasmaShader;
   SwordSlashShader mSwordSlashShader;
+  WaterShader mWaterShader;
   RoomTransition mTransition;
 
   Texture2D mEndWinTexture = {};

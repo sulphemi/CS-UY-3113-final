@@ -238,6 +238,7 @@ void GameLevel::renderBackground() const {
 void GameLevel::render() {
   ClearBackground(mBackgroundColor);
   renderBackground();
+  /*
   for (const Platform& platform : mPlatforms) {
     drawRectangle(
         mCtx.mPixelTexture,
@@ -249,6 +250,7 @@ void GameLevel::render() {
         WHITE
     );
   }
+    */
   for (const std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
     enemy->render(0.0, mCtx);
   }
@@ -612,7 +614,9 @@ void LevelDomainExp1::spawnSlashInTriplet() {
   );
 }
 
-void LevelDomainExp1::updatePhase1Slashes(float deltaTime, bool checkPlayerHit) {
+void LevelDomainExp1::updatePhase1Slashes(
+    float deltaTime, bool checkPlayerHit
+) {
   if (mPhase == PHASE_1) {
     if (mElapsed >= mNextTripletTime &&
         mElapsed < PHASE_2_START_TIME - SLASH_CUTOFF_MARGIN) {
@@ -746,9 +750,15 @@ void LevelDomainExp1::renderBackground() const {
   GameLevel::renderBackground();
 }
 
-void LevelDomainExp1::renderRoomExtras() const {
+void LevelDomainExp1::renderSlashes() const {
   for (const DiagonalSlash& slash : mSlashes) {
     slash.render(mCtx.mPixelTexture);
+  }
+}
+
+void LevelDomainExp1::renderRoomExtras() const {
+  if (!mSkipSlashes) {
+    renderSlashes();
   }
   if (mPhase == PHASE_2 && mBossIdleSprite) {
     const bool facingRight = mPlayer.mPosition.x >= mBossPosition.x;
@@ -868,8 +878,14 @@ void LevelDomainExp2::renderBackground() const {
   mCtx.mPlasmaShader.end();
 }
 
-void LevelDomainExp2::renderRoomExtras() const {
+void LevelDomainExp2::renderSlashes() const {
   for (const DiagonalSlash& slash : mSlashes) {
     slash.render(mCtx.mPixelTexture);
+  }
+}
+
+void LevelDomainExp2::renderRoomExtras() const {
+  if (!mSkipSlashes) {
+    renderSlashes();
   }
 }

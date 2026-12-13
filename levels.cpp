@@ -34,6 +34,32 @@ void GameLevel::defeatEnemy(size_t index) {
   mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
 }
 
+void LevelExterior::renderForeground() const {
+  GameLevel::renderForeground();
+  const Texture2D& ffg = mCtx.mExteriorFfgTexture;
+  if (ffg.width <= 0 || ffg.height <= 0) return;
+
+  constexpr float PARALLAX_FACTOR = 0.25f;
+  const float w = static_cast<float>(ffg.width);
+  const float h = static_cast<float>(ffg.height);
+  const float offsetX = -mCtx.mCamera.target.x * PARALLAX_FACTOR;
+  const float offsetY = -mCtx.mCamera.target.y * PARALLAX_FACTOR;
+
+  DrawTexturePro(
+      ffg,
+      Rectangle{.x = 0.0f, .y = 0.0f, .width = w, .height = h},
+      Rectangle{
+          .x = -w / 2.0f + offsetX,
+          .y = -h / 2.0f + offsetY,
+          .width = w,
+          .height = h,
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      0.0f,
+      WHITE
+  );
+}
+
 void Level8thFloor::defeatEnemy(size_t index) {
   if (index >= mEnemies.size()) return;
   const Vector2 interactablePos = mEnemies[index]->mPosition;

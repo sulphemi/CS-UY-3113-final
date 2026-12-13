@@ -66,6 +66,7 @@ struct LevelExterior : public GameLevel {
   using GameLevel::GameLevel;
 
   float getCameraZoom() const override { return SCREEN_SCALE; }
+  void renderForeground() const override;
 };
 
 struct TimedGameLevel : public GameLevel {

@@ -265,6 +265,7 @@ void GameContext::init() {
       LoadTexture("assets/sprites/levels/scaffolding/fg.png");
   mExteriorBgTexture = LoadTexture("assets/sprites/levels/exterior/bg.png");
   mExteriorFgTexture = LoadTexture("assets/sprites/levels/exterior/fg.png");
+  mExteriorFfgTexture = LoadTexture("assets/sprites/levels/exterior/ffg.png");
 
   mFadeShader.load("assets/shaders/fade.glsl");
   mExplodeShader.load("assets/shaders/explode.glsl");
@@ -387,7 +388,7 @@ void GameContext::init() {
           Platform({.x = 400.0f, .y = -2.0f}, {.x = 32.0f, .y = 396.0f}),
           Platform({.x = 15.0f, .y = 219.5f}, {.x = 808.0f, .y = 47.0f}),
       },
-      Vector2{.x = 0.0f, .y = 180.0f},
+      Vector2{.x = 325.0f, .y = 192.0f},
       400.0f,
       &mExteriorBgTexture,
       &mExteriorFgTexture,
@@ -682,6 +683,7 @@ void GameContext::shutdown() {
   mFadeShader.unload();
   UnloadTexture(mInteractTexture);
   UnloadTexture(mWarningTexture);
+  UnloadTexture(mExteriorFfgTexture);
   UnloadTexture(mExteriorFgTexture);
   UnloadTexture(mExteriorBgTexture);
   UnloadTexture(mScaffoldingFgTexture);

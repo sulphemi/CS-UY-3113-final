@@ -50,6 +50,7 @@ struct GameContext {
   Texture2D mScaffoldingFgTexture = {};
   Texture2D mExteriorBgTexture = {};
   Texture2D mExteriorFgTexture = {};
+  Texture2D mExteriorFfgTexture = {};
 
   Music mBGM = {};
   Music mScaffoldingBGM = {};

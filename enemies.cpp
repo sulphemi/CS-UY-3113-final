@@ -434,9 +434,16 @@ void Boss2::updateBehavior(
           // play the first 2 frames of the dash animation, then pick an attack
           mStateTimer -= deltaTime;
           if (mStateTimer <= 0.0f) {
-            // Debug: 100% SHING_SHING_SHING (TODO: pick randomly with
-            // DASH_ATTACK)
-            startShingShingShing(ctx);
+            switch (randi(0, 1)) {
+              case 0:
+                startDashAttack(ctx);
+                break;
+              case 1:
+                startShingShingShing(ctx);
+                break;
+              default:
+                break;
+            }
           }
           break;
         }
@@ -541,8 +548,7 @@ void Boss2::updateBehavior(
               }
             }
 
-            if (mBossAtlas &&
-                mBossAtlas->mSprites[mBossAtlas->mCurrentState] &&
+            if (mBossAtlas && mBossAtlas->mSprites[mBossAtlas->mCurrentState] &&
                 mBossAtlas->mSprites[mBossAtlas->mCurrentState]->mCurrentFrame >
                     5) {
               mAttacks.clear();

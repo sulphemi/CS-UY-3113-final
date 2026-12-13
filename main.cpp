@@ -1,8 +1,11 @@
+#include <ctime>
+
 #include "context.hpp"
 #include "raylib.h"
 #include "variables.hpp"
 
 int main() {
+  std::srand(time(nullptr));
   GameContext ctx;
   ctx.init();
 

@@ -170,7 +170,7 @@ struct LevelDomainExp2 : public GameLevel {
   void initialise() override;
   void defeatEnemy(size_t index) override;
   void spawnDashAttackSlashes(float startX, float range);
-  void spawnSlashAtX(float x);
+  void spawnSlashAtX(float x, float warningDuration = 0.5f);
   void update(float deltaTime) override;
   void updateTransition(float deltaTime) override;
   void renderBackground() const override;

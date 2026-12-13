@@ -790,7 +790,7 @@ void LevelDomainExp2::spawnDashAttackSlashes(float startX, float range) {
   }
 }
 
-void LevelDomainExp2::spawnSlashAtX(float x) {
+void LevelDomainExp2::spawnSlashAtX(float x, float warningDuration) {
   if (mPlatforms.empty()) return;
   const Platform& floor = mPlatforms[0];
   const float platTop =
@@ -798,7 +798,10 @@ void LevelDomainExp2::spawnSlashAtX(float x) {
   const float sign = (randi(0, 1) == 0) ? -1.0f : 1.0f;
   const float rotationDeg = sign * randf(SLASH_MIN_ANGLE, SLASH_MAX_ANGLE);
   mSlashes.emplace_back(
-      Vector2{.x = x, .y = platTop}, rotationDeg, &mCtx.mWarningTexture, 0.5f
+      Vector2{.x = x, .y = platTop},
+      rotationDeg,
+      &mCtx.mWarningTexture,
+      warningDuration
   );
 }
 

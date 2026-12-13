@@ -1,6 +1,8 @@
 #include "shaders.hpp"
 
 #include <cmath>
+#include <format>
+#include <string>
 
 #include "context.hpp"
 #include "scene.hpp"
@@ -241,3 +243,69 @@ void RoomTransition::render(
   }
 }
 
+void SwordSlashShader::load(
+    const char* fragmentPath, int screenWidth, int screenHeight
+) {
+  mShader = LoadShader(nullptr, fragmentPath);
+  mCountLoc = GetShaderLocation(mShader, "slashCount");
+  for (int i = 0; i < MAX_SLASHES; i++) {
+    mSlashesLocs[i] =
+        GetShaderLocation(mShader, std::format("slashes[{}]", i).c_str());
+  }
+  mTarget = LoadRenderTexture(screenWidth, screenHeight);
+  mLoaded = (mShader.id != 0 && mTarget.id != 0);
+}
+
+void SwordSlashShader::unload() {
+  if (mTarget.id != 0) {
+    UnloadRenderTexture(mTarget);
+    mTarget = {};
+  }
+  if (mShader.id != 0) {
+    UnloadShader(mShader);
+    mShader = {};
+  }
+  mLoaded = false;
+}
+
+void SwordSlashShader::beginScene() const {
+  if (!mLoaded) return;
+  BeginTextureMode(mTarget);
+  ClearBackground(BLACK);
+}
+
+void SwordSlashShader::endSceneAndDraw(
+    const std::vector<Vector4>& slashes
+) const {
+  if (!mLoaded) return;
+  EndTextureMode();
+
+  const int count = static_cast<int>(slashes.size()) > MAX_SLASHES
+                        ? MAX_SLASHES
+                        : static_cast<int>(slashes.size());
+  SetShaderValue(mShader, mCountLoc, &count, SHADER_UNIFORM_INT);
+  for (int i = 0; i < count; ++i) {
+    SetShaderValue(mShader, mSlashesLocs[i], &slashes[i], SHADER_UNIFORM_VEC4);
+  }
+
+  BeginShaderMode(mShader);
+  DrawTexturePro(
+      mTarget.texture,
+      Rectangle{
+          .x = 0.0f,
+          .y = 0.0f,
+          .width = static_cast<float>(mTarget.texture.width),
+          .height = -static_cast<float>(mTarget.texture.height),
+      },
+      Rectangle{
+          .x = 0.0f,
+          .y = 0.0f,
+          .width = static_cast<float>(mTarget.texture.width),
+          .height = static_cast<float>(mTarget.texture.height),
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      0.0f,
+      WHITE
+  );
+  EndShaderMode();
+}

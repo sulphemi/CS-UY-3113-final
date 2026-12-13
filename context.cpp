@@ -1,5 +1,6 @@
 #include "context.hpp"
 
+#include <cmath>
 #include <vector>
 
 #include "utils.hpp"
@@ -221,6 +222,9 @@ void GameContext::init() {
   mExplodeShader.load("assets/shaders/explode.glsl");
   mAuraShader.load("assets/shaders/aura.glsl");
   mPlasmaShader.load("assets/shaders/taiji.glsl");
+  mSwordSlashShader.load(
+      "assets/shaders/slash.glsl", SCREEN_WIDTH, SCREEN_HEIGHT
+  );
 
   mWinMenu =
       std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);
@@ -360,13 +364,64 @@ void GameContext::updateTransition(float deltaTime) {
 }
 
 void GameContext::render(double /*deltaTime*/) {
+  std::vector<Vector4> activeSlashes;
+  if (mSwordSlashShader.mLoaded) {
+    const std::vector<DiagonalSlash>* slashes = nullptr;
+    if (const auto* lvl1 =
+            dynamic_cast<const LevelDomainExp1*>(mCurrentScene)) {
+      slashes = &lvl1->mSlashes;
+    } else if (
+        const auto* lvl2 = dynamic_cast<const LevelDomainExp2*>(mCurrentScene)
+    ) {
+      slashes = &lvl2->mSlashes;
+    }
+    if (slashes) {
+      for (const DiagonalSlash& s : *slashes) {
+        if (s.mStage == DiagonalSlash::ACTIVE &&
+            static_cast<int>(activeSlashes.size()) <
+                SwordSlashShader::MAX_SLASHES) {
+          const Vector2 uv = worldToScreenUV(
+              s.mPosition, mCamera, SCREEN_WIDTH, SCREEN_HEIGHT
+          );
+          const float rad = s.mRotationDeg * DEG2RAD;
+          const float aspect = static_cast<float>(SCREEN_WIDTH) /
+                               static_cast<float>(SCREEN_HEIGHT);
+          const float angle = std::atan2(std::cos(rad) * aspect, std::sin(rad));
+          const float shift =
+              0.01f *
+              (1.0f -
+               clamp(
+                   s.mStageTimer / DiagonalSlash::ACTIVE_DURATION, 0.0f, 1.0f
+               ));
+          activeSlashes.push_back(
+              Vector4{.x = uv.x, .y = 1.0f - uv.y, .z = angle, .w = shift}
+          );
+        }
+      }
+    }
+  }
+
+  const bool useSlashShader = !activeSlashes.empty();
+  if (useSlashShader) {
+    mSwordSlashShader.beginScene();
+    BeginMode2D(mCamera);
+    if (mCurrentScene) {
+      mCurrentScene->render();
+    }
+    EndMode2D();
+  }
+
   BeginDrawing();
 
-  BeginMode2D(mCamera);
-  if (mCurrentScene) {
-    mCurrentScene->render();
+  if (useSlashShader) {
+    mSwordSlashShader.endSceneAndDraw(activeSlashes);
+  } else {
+    BeginMode2D(mCamera);
+    if (mCurrentScene) {
+      mCurrentScene->render();
+    }
+    EndMode2D();
   }
-  EndMode2D();
 
   if (mCurrentScene) {
     mCurrentScene->renderUI();
@@ -395,6 +450,7 @@ void GameContext::shutdown() {
   mLevelDomainExp2.reset();
   mLevel8thFloor.reset();
   mPlasmaShader.unload();
+  mSwordSlashShader.unload();
   mAuraShader.unload();
   mExplodeShader.unload();
   mFadeShader.unload();

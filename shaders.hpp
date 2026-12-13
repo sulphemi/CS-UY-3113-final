@@ -1,4 +1,7 @@
 #pragma once
+#include <array>
+#include <vector>
+
 #include "raylib.h"
 
 struct GameContext;
@@ -56,6 +59,21 @@ struct PlasmaShader {
   void unload();
   void begin(float aspect, float time, Vector2 offset = {0.0f, 0.0f}) const;
   void end() const;
+};
+
+struct SwordSlashShader {
+  static constexpr int MAX_SLASHES = 16;
+
+  Shader mShader = {};
+  RenderTexture2D mTarget = {};
+  int mCountLoc = -1;
+  std::array<int, MAX_SLASHES> mSlashesLocs{};
+  bool mLoaded = false;
+
+  void load(const char* fragmentPath, int screenWidth, int screenHeight);
+  void unload();
+  void beginScene() const;
+  void endSceneAndDraw(const std::vector<Vector4>& slashes) const;
 };
 
 struct TransitionOptions {

@@ -2,6 +2,7 @@
 
 #include "context.hpp"
 #include "utils.hpp"
+#include "variables.hpp"
 
 void Dialogue::start(
     std::vector<std::pair<std::string_view, std::string_view>> lines,
@@ -39,31 +40,54 @@ void Dialogue::render(
     int screenWidth,
     int screenHeight
 ) const {
+  constexpr float TEXT_HEIGHT_UNSCALED = 32.0f;
+  constexpr float NAME_TEXT_SCALE = 0.5f;
+  constexpr float DIALOGUE_TEXT_SCALE = 0.5f;
+
   if (mCurrentIndex >= mLines.size()) return;
   const float margin = 40.0f;
   const float boxH = 180.0f;
   const float boxW = static_cast<float>(screenWidth) - margin * 2.0f;
   const float boxY = static_cast<float>(screenHeight) - boxH - margin;
+  const float boxRight = static_cast<float>(screenWidth) - margin;
+  constexpr float BORDER = 4.0f;
+  constexpr float TEXT_OFFSET = 8.0f;
   drawRectangle(
       pixelTexture,
-      Vector2{.x = static_cast<float>(screenWidth) - margin, .y = boxY},
+      Vector2{.x = boxRight + BORDER * 2.0f, .y = boxY - BORDER * 2.0f},
+      Vector2{.x = boxW + BORDER * 4.0f, .y = boxH + BORDER * 4.0f},
+      CREAM_WHITE
+  );
+  drawRectangle(
+      pixelTexture,
+      Vector2{.x = boxRight + BORDER, .y = boxY - BORDER},
+      Vector2{.x = boxW + BORDER * 2.0f, .y = boxH + BORDER * 2.0f},
+      NAVY_BLACK
+  );
+  drawRectangle(
+      pixelTexture,
+      Vector2{.x = boxRight, .y = boxY},
       Vector2{.x = boxW, .y = boxH},
-      Color{.r = 16, .g = 16, .b = 24, .a = 220}
+      CREAM_WHITE
   );
   if (!mLines[mCurrentIndex].first.empty()) {
     drawText(
         fontTexture,
         mLines[mCurrentIndex].first,
-        YELLOW,
-        Vector2{.x = margin + 24.0f, .y = boxY + 18.0f},
+        NAVY_BLACK,
+        Vector2{.x = margin + TEXT_OFFSET, .y = boxY + TEXT_OFFSET},
         0.5f
     );
   }
   drawText(
       fontTexture,
       mLines[mCurrentIndex].second,
-      WHITE,
-      Vector2{.x = margin + 24.0f, .y = boxY + 60.0f},
+      NAVY_BLACK,
+      Vector2{
+          .x = margin + TEXT_OFFSET,
+          .y = boxY + TEXT_OFFSET +
+               SCREEN_SCALE * TEXT_HEIGHT_UNSCALED * NAME_TEXT_SCALE
+      },
       0.5f
   );
 }

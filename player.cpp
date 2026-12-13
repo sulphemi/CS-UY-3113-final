@@ -72,7 +72,7 @@ Player::Player() :
         {.x = 0.0f, .y = 0.0f},
         nullptr,
         std::make_unique<RectangleHitbox>(
-            Vector2{.x = 10.0f, .y = 22.0f},
+            Vector2{.x = 10.0f, .y = 26.0f},
             Vector2{.x = 7.0f, .y = 8.0f},
             PLAYER
         )

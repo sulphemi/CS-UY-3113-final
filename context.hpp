@@ -38,6 +38,7 @@ struct GameContext {
   Sound mAirSwingSound = {};
   Sound mHurtSound = {};
   Sound mSwordSwingSound = {};
+  Sound mCrowbarSwingSound = {};
   Sound mSwordClashSound = {};
   std::array<Sound, SLASH_SOUND_COUNT> mSlashSounds = {};
   size_t mSlashSoundIndex = 0;
@@ -73,6 +74,10 @@ struct GameContext {
   Texture2D mBossKneelTexture = {};
   std::unique_ptr<BossAtlas> mBossAtlas;
 
+  Texture2D mCrowbarIdleTexture = {};
+  Texture2D mCrowbarRunTexture = {};
+  Texture2D mCrowbarAttackTexture = {};
+
   Texture2D mMenuTexture = {};
   Texture2D mSelectPlayTexture = {};
   Texture2D mSelectExitTexture = {};
@@ -88,6 +93,7 @@ struct GameContext {
   std::unique_ptr<EndScreen> mWinMenu;
   std::unique_ptr<EndScreen> mDeadMenu;
   std::unique_ptr<EndScreen> mFallMenu;
+  std::unique_ptr<GameLevel> mLevelCrowbarTest;
   std::unique_ptr<GameLevel> mLevel8thFloor;
   std::unique_ptr<GameLevel> mLevelDomainExp2;
   std::unique_ptr<GameLevel> mLevelDomainExp1;

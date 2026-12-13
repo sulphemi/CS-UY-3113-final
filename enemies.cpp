@@ -627,3 +627,185 @@ void Boss2::render(double /*deltaTime*/, const GameContext& ctx) {
   (void)ctx;
 #endif
 }
+
+CrowbarAtlas::CrowbarAtlas(
+    const Texture2D* idleTexture,
+    const Texture2D* runTexture,
+    const Texture2D* attackTexture,
+    double fps
+) :
+    Renderable(idleTexture) {
+  mSprites[CrowbarState::CROWBAR_IDLE] =
+      std::make_unique<AnimatedSprite>(idleTexture, IDLE_FRAMES, fps, true);
+  mSprites[CrowbarState::CROWBAR_RUN] =
+      std::make_unique<AnimatedSprite>(runTexture, RUN_FRAMES, fps, true);
+  mSprites[CrowbarState::CROWBAR_ATTACK] = std::make_unique<AnimatedSprite>(
+      attackTexture, ATTACK_FRAMES, fps, false, Vector2{.x = 8.0f, .y = 8.0f}
+  );
+}
+
+void CrowbarAtlas::setState(CrowbarState state, bool facingRight) {
+  mFacingRight = facingRight;
+  if (mCurrentState != state) {
+    mCurrentState = state;
+    AnimatedSprite* sprite = mSprites[state].get();
+    if (sprite) {
+      sprite->mCurrentFrame = 0;
+      sprite->mElapsedTime = 0.0;
+    }
+  }
+}
+
+void CrowbarAtlas::tick(double deltaTime) {
+  AnimatedSprite* sprite = mSprites[mCurrentState].get();
+  if (sprite) {
+    sprite->tick(deltaTime);
+  }
+}
+
+void CrowbarAtlas::render(
+    Vector2 renderLocation, Vector2 scale, bool mirror
+) const {
+  const AnimatedSprite* sprite = mSprites[mCurrentState].get();
+  if (!sprite) return;
+  sprite->render(renderLocation, scale, mirror || !mFacingRight);
+}
+
+CrowbarEnemy::CrowbarEnemy(
+    const Texture2D* idleTexture,
+    const Texture2D* runTexture,
+    const Texture2D* attackTexture,
+    Vector2 position
+) :
+    PhysicsEntity(
+        position,
+        nullptr,
+        std::make_unique<RectangleHitbox>(
+            Vector2{.x = 14.0f, .y = 26.0f},
+            Vector2{.x = 0.0f, .y = 3.0f},
+            HitboxType::ENEMY
+        )
+    ),
+    mCrowbarAtlas(idleTexture, runTexture, attackTexture) {
+  mMaxHp = CROWBAR_ENEMY_MAX_HP;
+  mHp = mMaxHp;
+  enterIdle();
+}
+
+void CrowbarEnemy::enterIdle() {
+  mBehaviorState = BEHAVIOR_IDLE;
+  mVelocity.x = 0.0f;
+  mTelegraphTimer = 0.0f;
+  mAttackHitboxSpawned = false;
+  mAttacks.clear();
+  mCrowbarAtlas.setState(CROWBAR_IDLE, mFacingRight);
+}
+
+void CrowbarEnemy::enterFollowing() {
+  mBehaviorState = BEHAVIOR_FOLLOWING;
+  mAttackHitboxSpawned = false;
+  mAttacks.clear();
+  mCrowbarAtlas.setState(CROWBAR_RUN, mFacingRight);
+}
+
+void CrowbarEnemy::enterAttacking() {
+  mBehaviorState = BEHAVIOR_ATTACKING;
+  mVelocity.x = 0.0f;
+  mTelegraphTimer = ATTACK_TELEGRAPH_DURATION;
+  mStateTimer = ATTACK_DURATION;
+  mAttackHitboxSpawned = false;
+  mAttacks.clear();
+  mCrowbarAtlas.setState(CROWBAR_ATTACK, mFacingRight);
+  if (mCrowbarAtlas.mSprites[CROWBAR_ATTACK]) {
+    mCrowbarAtlas.mSprites[CROWBAR_ATTACK]->mCurrentFrame = 0;
+    mCrowbarAtlas.mSprites[CROWBAR_ATTACK]->mElapsedTime = 0.0;
+  }
+}
+
+void CrowbarEnemy::updateBehavior(
+    float deltaTime, Vector2 playerPos, GameContext& ctx
+) {
+  const float dx = playerPos.x - mPosition.x;
+  const float dy = playerPos.y - mPosition.y;
+  const float dist = std::hypot(dx, dy);
+
+  switch (mBehaviorState) {
+    case BEHAVIOR_IDLE: {
+      mVelocity.x = 0.0f;
+      mCrowbarAtlas.setState(CROWBAR_IDLE, mFacingRight);
+      if (dist <= ATTACK_RANGE) {
+        mFacingRight = dx >= 0.0f;
+        enterAttacking();
+      } else if (dist <= FOLLOW_RANGE) {
+        mFacingRight = dx >= 0.0f;
+        enterFollowing();
+      }
+      break;
+    }
+    case BEHAVIOR_FOLLOWING: {
+      if (dist <= ATTACK_RANGE) {
+        mFacingRight = dx >= 0.0f;
+        enterAttacking();
+        break;
+      }
+      if (dist > FOLLOW_RANGE) {
+        enterIdle();
+        break;
+      }
+      mFacingRight = dx >= 0.0f;
+      mVelocity.x = (mFacingRight ? 1.0f : -1.0f) * RUN_SPEED;
+      mCrowbarAtlas.setState(CROWBAR_RUN, mFacingRight);
+      break;
+    }
+    case BEHAVIOR_ATTACKING: {
+      mVelocity.x = 0.0f;
+      if (mTelegraphTimer > 0.0f) {
+        mTelegraphTimer -= deltaTime;
+        break;
+      }
+      if (mCrowbarAtlas.mSprites[CROWBAR_ATTACK]) {
+        const int frame = mCrowbarAtlas.mSprites[CROWBAR_ATTACK]->mCurrentFrame;
+        if (!mAttackHitboxSpawned && frame >= 3) {
+          mAttackHitboxSpawned = true;
+          PlaySound(ctx.mCrowbarSwingSound);
+          mAttacks.clear();
+          mAttacks.emplace_back(
+              Vector2{.x = 34.0f, .y = 26.0f},
+              Vector2{.x = mFacingRight ? 15.0f : -15.0f, .y = 3.0f},
+              HitboxType::ENEMY_ATTACK
+          );
+        }
+        if (frame > 4) {
+          mAttacks.clear();
+        }
+      }
+      mStateTimer -= deltaTime;
+      if (mStateTimer <= 0.0f) {
+        enterIdle();
+      }
+      break;
+    }
+  }
+}
+
+void CrowbarEnemy::tick(double deltaTime) {
+  if (mTelegraphTimer > 0.0f) return;
+  mCrowbarAtlas.tick(deltaTime);
+}
+
+void CrowbarEnemy::render(double /*deltaTime*/, const GameContext& ctx) {
+  mCrowbarAtlas.render(
+      {.x = mPosition.x - 24.0f, .y = mPosition.y - 24.0f},
+      {.x = 1.0f, .y = 1.0f}
+  );
+#ifdef DEBUG
+  if (mHitbox) {
+    mHitbox->render(mPosition, ctx.mPixelTexture);
+  }
+  for (const Attack& attack : mAttacks) {
+    attack.render(mPosition, ctx.mPixelTexture);
+  }
+#else
+  (void)ctx;
+#endif
+}

@@ -36,6 +36,7 @@ constexpr float CAMERA_SMOOTH_SPEED = 8.0f;
 constexpr int PLAYER_MAX_HP = 10;
 constexpr int BOSS_MAX_HP = 30;
 constexpr int BOSS2_MAX_HP = 50;
+constexpr int CROWBAR_ENEMY_MAX_HP = 5;
 
 struct GameState {
   int hp = PLAYER_MAX_HP;

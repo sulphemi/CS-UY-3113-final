@@ -142,12 +142,13 @@ void GameContext::reset() {
   mMainMenu = std::make_unique<MainMenu>(*this);
   mMainMenu->initialise();
   mLevel8thFloor->initialise();
-  mCurrentScene = mMainMenu.get();
+  mLevelCrowbarTest->initialise();
+  mCurrentScene = mLevelCrowbarTest.get();
   if (mCurrentBGM != &mBGM) {
     switchBGM(&mBGM, 0.0f);
   }
 
-  resetMenuCamera();
+  setupGameCamera(mLevelCrowbarTest.get());
 
   mPreviousTicks = static_cast<float>(GetTime());
 }
@@ -173,6 +174,7 @@ void GameContext::init() {
   mAirSwingSound = LoadSound("assets/sounds/air-swing.ogg");
   mHurtSound = LoadSound("assets/sounds/hurt.mp3");
   mSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
+  mCrowbarSwingSound = LoadSound("assets/sounds/crowbar-swing.mp3");
   mSwordClashSound = LoadSound("assets/sounds/sword-clash.mp3");
 
   for (Sound& slashSound : mSlashSounds) {
@@ -224,6 +226,9 @@ void GameContext::init() {
       &mBossBlockTexture,
       12.0
   );
+  mCrowbarIdleTexture = LoadTexture("assets/sprites/crowbar/idle.png");
+  mCrowbarRunTexture = LoadTexture("assets/sprites/crowbar/run.png");
+  mCrowbarAttackTexture = LoadTexture("assets/sprites/crowbar/attack.png");
   mMenuTexture = LoadTexture("assets/sprites/main-menu.png");
   mSelectPlayTexture = LoadTexture("assets/sprites/select-play.png");
   mSelectExitTexture = LoadTexture("assets/sprites/select-exit.png");
@@ -258,6 +263,36 @@ void GameContext::init() {
       std::make_unique<EndScreen>(*this, &mEndDeadTexture, nullptr, true);
   mFallMenu =
       std::make_unique<EndScreen>(*this, &mEndFallTexture, nullptr, true);
+
+  mLevelCrowbarTest = std::make_unique<GameLevel>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
+          Platform({.x = -416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+      },
+      Vector2{.x = 0.0f, .y = 0.0f},
+      400.0f,
+      &mRoom1BgTexture,
+      [this](GameLevel& level) {
+        level.mEnemies.push_back(
+            std::make_unique<CrowbarEnemy>(
+                &mCrowbarIdleTexture,
+                &mCrowbarRunTexture,
+                &mCrowbarAttackTexture,
+                Vector2{.x = 150.0f, .y = 60.0f}
+            )
+        );
+        level.mEnemies.push_back(
+            std::make_unique<CrowbarEnemy>(
+                &mCrowbarIdleTexture,
+                &mCrowbarRunTexture,
+                &mCrowbarAttackTexture,
+                Vector2{.x = -150.0f, .y = 60.0f}
+            )
+        );
+      }
+  );
 
   mLevel8thFloor = std::make_unique<Level8thFloor>(
       *this,
@@ -529,6 +564,7 @@ void GameContext::shutdown() {
   mLevelDomainExp1.reset();
   mLevelDomainExp2.reset();
   mLevel8thFloor.reset();
+  mLevelCrowbarTest.reset();
   mPlasmaShader.unload();
   mSwordSlashShader.unload();
   mWaterShader.unload();
@@ -551,6 +587,9 @@ void GameContext::shutdown() {
   UnloadTexture(mSelectExitTexture);
   UnloadTexture(mSelectPlayTexture);
   UnloadTexture(mMenuTexture);
+  UnloadTexture(mCrowbarAttackTexture);
+  UnloadTexture(mCrowbarRunTexture);
+  UnloadTexture(mCrowbarIdleTexture);
   mBossAtlas.reset();
   UnloadTexture(mBossKneelTexture);
   UnloadTexture(mBossBlockTexture);
@@ -575,6 +614,7 @@ void GameContext::shutdown() {
     UnloadSound(slashSound);
   }
   UnloadSound(mSwordClashSound);
+  UnloadSound(mCrowbarSwingSound);
   UnloadSound(mSwordSwingSound);
   UnloadSound(mHurtSound);
   UnloadSound(mAirSwingSound);

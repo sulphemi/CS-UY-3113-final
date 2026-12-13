@@ -157,3 +157,73 @@ struct Boss2 : public PhysicsEntity {
   void tick(double deltaTime) override;
   void render(double deltaTime, const GameContext& ctx) override;
 };
+
+enum CrowbarState : unsigned char {
+  CROWBAR_IDLE,
+  CROWBAR_RUN,
+  CROWBAR_ATTACK,
+  CROWBAR_COUNT
+};
+
+struct CrowbarAtlas : public Renderable {
+  static constexpr int IDLE_FRAMES = 10;
+  static constexpr int RUN_FRAMES = 8;
+  static constexpr int ATTACK_FRAMES = 6;
+
+  std::array<std::unique_ptr<AnimatedSprite>, CrowbarState::CROWBAR_COUNT>
+      mSprites;
+  CrowbarState mCurrentState = CrowbarState::CROWBAR_IDLE;
+  bool mFacingRight = false;
+
+  CrowbarAtlas(
+      const Texture2D* idleTexture,
+      const Texture2D* runTexture,
+      const Texture2D* attackTexture,
+      double fps = 12.0
+  );
+
+  void setState(CrowbarState state, bool facingRight = false);
+  void tick(double deltaTime) override;
+  void render(
+      Vector2 renderLocation = {.x = 0.0f, .y = 0.0f},
+      Vector2 scale = {.x = 1.0f, .y = 1.0f},
+      bool mirror = false
+  ) const override;
+};
+
+struct CrowbarEnemy : public PhysicsEntity {
+  static constexpr float FOLLOW_RANGE = 100.0f;
+  static constexpr float ATTACK_RANGE = 30.0f;
+  static constexpr float RUN_SPEED = 90.0f;
+  static constexpr float ATTACK_DURATION = 6.0f / 12.0f;
+  static constexpr float ATTACK_TELEGRAPH_DURATION = 0.6f;
+
+  enum CrowbarBehaviorState : unsigned char {
+    BEHAVIOR_IDLE,
+    BEHAVIOR_FOLLOWING,
+    BEHAVIOR_ATTACKING,
+  };
+
+  CrowbarAtlas mCrowbarAtlas;
+  bool mFacingRight = false;
+  CrowbarBehaviorState mBehaviorState = BEHAVIOR_IDLE;
+  float mStateTimer = 0.0f;
+  float mTelegraphTimer = 0.0f;
+  bool mAttackHitboxSpawned = false;
+
+  CrowbarEnemy(
+      const Texture2D* idleTexture,
+      const Texture2D* runTexture,
+      const Texture2D* attackTexture,
+      Vector2 position = {.x = 150.0f, .y = 60.0f}
+  );
+
+  void enterIdle();
+  void enterFollowing();
+  void enterAttacking();
+  void updateBehavior(
+      float deltaTime, Vector2 playerPos, GameContext& ctx
+  ) override;
+  void tick(double deltaTime) override;
+  void render(double deltaTime, const GameContext& ctx) override;
+};

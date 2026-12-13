@@ -45,6 +45,8 @@ void GameContext::updateCameraTarget(const Scene* scene, float deltaTime) {
   const float quarterViewH = (SCREEN_HEIGHT / 4.0f) / zoom;
   Vector2 clamped = {.x = target->x, .y = target->y - quarterViewH};
 
+  // TODO: camera control, uncomment when finished with all levels
+  /*
   Rectangle bounds = {};
   if (scene->getCameraBounds(bounds) && mCamera.zoom > 0.0f) {
     const float halfViewW = (SCREEN_WIDTH / 2.0f) / mCamera.zoom;
@@ -59,6 +61,7 @@ void GameContext::updateCameraTarget(const Scene* scene, float deltaTime) {
     clamped.y = (minY <= maxY) ? clamp(clamped.y, minY, maxY)
                                : (bounds.y + bounds.height / 2.0f);
   }
+  */
   if (deltaTime > 0.0f) {
     const float alpha = 1.0f - std::exp(-CAMERA_SMOOTH_SPEED * deltaTime);
     mCamera.target.x += (clamped.x - mCamera.target.x) * alpha;
@@ -83,9 +86,9 @@ void GameContext::setupGameCamera(const Scene* scene) {
 
 void GameContext::startGame() {
   mGameState.hp = mGameState.maxHp;
-  mLevel8thFloor->initialise();
-  setupGameCamera(mLevel8thFloor.get());
-  mCurrentScene = mLevel8thFloor.get();
+  mLevelScaffolding->initialise();
+  setupGameCamera(mLevelScaffolding.get());
+  mCurrentScene = mLevelScaffolding.get();
 }
 
 void GameContext::triggerDead() {
@@ -143,12 +146,13 @@ void GameContext::reset() {
   mMainMenu->initialise();
   mLevel8thFloor->initialise();
   mLevelCrowbarTest->initialise();
-  mCurrentScene = mLevelCrowbarTest.get();
+  mLevelScaffolding->initialise();
+  mCurrentScene = mMainMenu.get();
   if (mCurrentBGM != &mBGM) {
     switchBGM(&mBGM, 0.0f);
   }
 
-  setupGameCamera(mLevelCrowbarTest.get());
+  resetMenuCamera();
 
   mPreviousTicks = static_cast<float>(GetTime());
 }
@@ -253,9 +257,7 @@ void GameContext::init() {
   mSwordSlashShader.load(
       "assets/shaders/slash.glsl", SCREEN_WIDTH, SCREEN_HEIGHT
   );
-  mWaterShader.load(
-      "assets/shaders/water.glsl", SCREEN_WIDTH, SCREEN_HEIGHT
-  );
+  mWaterShader.load("assets/shaders/water.glsl", SCREEN_WIDTH, SCREEN_HEIGHT);
 
   mWinMenu =
       std::make_unique<EndScreen>(*this, &mEndWinTexture, nullptr, false);
@@ -294,6 +296,45 @@ void GameContext::init() {
             )
         );
       }
+  );
+
+  mLevelScaffolding = std::make_unique<LevelScaffolding>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = -1520.0f, .y = 224.0f}, {.x = 320.0f, .y = 8.0f}),
+          Platform({.x = -1152.0f, .y = 208.0f}, {.x = 352.0f, .y = 8.0f}),
+          Platform({.x = -912.0f, .y = 200.0f}, {.x = 80.0f, .y = 16.0f}),
+          Platform({.x = -816.0f, .y = 216.0f}, {.x = 64.0f, .y = 16.0f}),
+          Platform({.x = -516.0f, .y = 188.0f}, {.x = 472.0f, .y = 24.0f}),
+          Platform({.x = -448.0f, .y = 112.0f}, {.x = 224.0f, .y = 8.0f}),
+          Platform({.x = -312.0f, .y = 160.0f}, {.x = 32.0f, .y = 32.0f}),
+          Platform({.x = -592.0f, .y = 80.0f}, {.x = 48.0f, .y = 8.0f}),
+          Platform({.x = -648.0f, .y = 56.0f}, {.x = 48.0f, .y = 8.0f}),
+          Platform({.x = -584.0f, .y = 24.0f}, {.x = 32.0f, .y = 8.0f}),
+          Platform({.x = -448.0f, .y = 0.0f}, {.x = 224.0f, .y = 8.0f}),
+          Platform({.x = 8.0f, .y = -16.0f}, {.x = 472.0f, .y = 24.0f}),
+          Platform({.x = -280.0f, .y = -16.0f}, {.x = 32.0f, .y = 8.0f}),
+          Platform({.x = -24.0f, .y = -58.0f}, {.x = 8.0f, .y = 60.0f}),
+          Platform({.x = -44.0f, .y = -44.0f}, {.x = 32.0f, .y = 32.0f}),
+          Platform({.x = -97.75f, .y = -32.0f}, {.x = 14.0f, .y = 8.0f}),
+          Platform({.x = 508.0f, .y = -19.0f}, {.x = 472.0f, .y = 4.0f}),
+          Platform({.x = 800.0f, .y = -43.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 879.0f, .y = -69.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 952.0f, .y = -96.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 1108.5f, .y = -120.0f}, {.x = 231.0f, .y = 8.0f}),
+          Platform({.x = 1240.0f, .y = -152.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1264.0f, .y = -184.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1288.0f, .y = -216.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1114.0f, .y = -232.0f}, {.x = 260.0f, .y = 4.0f}),
+          Platform({.x = 960.0f, .y = -248.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 928.0f, .y = -272.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 984.0f, .y = -296.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 1243.5f, .y = -312.0f}, {.x = 457.0f, .y = 2.0f}),
+          Platform({.x = 1536.0f, .y = -320.0f}, {.x = 76.5f, .y = 2.0f}),
+      },
+      Vector2{.x = -1546.0f, .y = 220.0f},
+      1000.0f,
+      &mRoom1BgTexture
   );
 
   mLevel8thFloor = std::make_unique<Level8thFloor>(
@@ -467,8 +508,8 @@ void GameContext::render(double /*deltaTime*/) {
   const bool useSlashShader = !activeSlashes.empty();
   auto* lvl1 = dynamic_cast<LevelDomainExp1*>(mCurrentScene);
   auto* lvl2 = dynamic_cast<LevelDomainExp2*>(mCurrentScene);
-  auto* waterLevel = lvl1 ? static_cast<GameLevel*>(lvl1)
-                          : static_cast<GameLevel*>(lvl2);
+  auto* waterLevel =
+      lvl1 ? static_cast<GameLevel*>(lvl1) : static_cast<GameLevel*>(lvl2);
   const bool useWaterShader = mWaterShader.mLoaded && waterLevel != nullptr &&
                               !waterLevel->mPlatforms.empty();
 
@@ -566,6 +607,7 @@ void GameContext::shutdown() {
   mLevelDomainExp1.reset();
   mLevelDomainExp2.reset();
   mLevel8thFloor.reset();
+  mLevelScaffolding.reset();
   mLevelCrowbarTest.reset();
   mPlasmaShader.unload();
   mSwordSlashShader.unload();

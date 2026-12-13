@@ -52,6 +52,12 @@ struct Level8thFloor : public GameLevel {
   void processInput(float deltaTime) override;
 };
 
+struct LevelScaffolding : public GameLevel {
+  using GameLevel::GameLevel;
+
+  float getCameraZoom() const override { return SCREEN_SCALE; }
+};
+
 struct TimedGameLevel : public GameLevel {
   Scene* mNextScene = nullptr;
   float mDuration = 0.0f;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <vector>
 
+#include "levels.hpp"
 #include "utils.hpp"
 
 const char* const TITLE = "cat";
@@ -83,10 +84,12 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
+  GameLevel* startingLevel = mLevel8thFloor.get();
+
   mGameState.hp = mGameState.maxHp;
-  mLevelScaffolding->initialise();
-  setupGameCamera(mLevelScaffolding.get());
-  mCurrentScene = mLevelScaffolding.get();
+  startingLevel->initialise();
+  setupGameCamera(startingLevel);
+  mCurrentScene = startingLevel;
 }
 
 void GameContext::triggerDead() {

@@ -6,6 +6,7 @@ struct GameContext;
 
 constexpr Color EIGENGRAU = {.r = 0x16, .g = 0x16, .b = 0x1d, .a = 0xff};
 constexpr Color CREAM_WHITE = {.r = 248, .g = 242, .b = 227, .a = 255};
+constexpr Color NAVY_BLACK = {.r = 8, .g = 33, .b = 53, .a = 255};
 
 struct Scene {
   GameContext& mCtx;

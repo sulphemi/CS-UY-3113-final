@@ -306,13 +306,47 @@ void GameLevel::render() {
 #endif
 }
 
+void drawHpBar(
+    const Texture2D& pixelTexture,
+    float right,
+    float top,
+    float width,
+    float height,
+    float ratio
+) {
+  constexpr float BORDER = 4.0f;
+  drawRectangle(
+      pixelTexture,
+      Vector2{.x = right + BORDER, .y = top - BORDER},
+      Vector2{.x = width + BORDER * 2.0f, .y = height + BORDER * 2.0f},
+      NAVY_BLACK
+  );
+  drawRectangle(
+      pixelTexture,
+      Vector2{.x = right, .y = top},
+      Vector2{.x = width, .y = height},
+      CREAM_WHITE
+  );
+  if (ratio > 0.0f) {
+    const float innerW = width - BORDER * 2.0f;
+    const float innerH = height - BORDER * 2.0f;
+    const float fillW = innerW * ratio;
+    const float innerLeft = right - width + BORDER;
+    drawRectangle(
+        pixelTexture,
+        Vector2{.x = innerLeft + fillW, .y = top + BORDER},
+        Vector2{.x = fillW, .y = innerH},
+        NAVY_BLACK
+    );
+  }
+}
+
 void GameLevel::renderUI() {
   // player hp bar in top right
   const float playerBarW = 360.0f;
   const float playerBarH = 24.0f;
   const float playerMargin = 32.0f;
   const float playerBarRight = static_cast<float>(SCREEN_WIDTH) - playerMargin;
-  const float playerBarLeft = playerBarRight - playerBarW;
   const float playerHpRatio =
       (mCtx.mGameState.maxHp > 0)
           ? clamp(
@@ -322,27 +356,14 @@ void GameLevel::renderUI() {
                 1.0f
             )
           : 0.0f;
-  drawRectangle(
+  drawHpBar(
       mCtx.mPixelTexture,
-      Vector2{.x = playerBarRight + 1.0f, .y = playerMargin - 1.0f},
-      Vector2{.x = playerBarW + 2.0f, .y = playerBarH + 2.0f},
-      WHITE
+      playerBarRight,
+      playerMargin,
+      playerBarW,
+      playerBarH,
+      playerHpRatio
   );
-  drawRectangle(
-      mCtx.mPixelTexture,
-      Vector2{.x = playerBarRight, .y = playerMargin},
-      Vector2{.x = playerBarW, .y = playerBarH},
-      GRAY
-  );
-  if (playerHpRatio > 0.0f) {
-    const float fillW = playerBarW * playerHpRatio;
-    drawRectangle(
-        mCtx.mPixelTexture,
-        Vector2{.x = playerBarLeft + fillW, .y = playerMargin},
-        Vector2{.x = fillW, .y = playerBarH},
-        RED
-    );
-  }
 
   // boss hp bar across bottom
   if (!mEnemies.empty() && mEnemies[0] &&
@@ -355,6 +376,7 @@ void GameLevel::renderUI() {
     const float bossBarH = 28.0f;
     const float bossBarY =
         static_cast<float>(SCREEN_HEIGHT) - bossMarginBottom - bossBarH;
+    const float bossBarRight = static_cast<float>(SCREEN_WIDTH) - bossMarginX;
     const float bossHpRatio = (boss->mMaxHp > 0)
                                   ? clamp(
                                         static_cast<float>(boss->mHp) /
@@ -363,32 +385,14 @@ void GameLevel::renderUI() {
                                         1.0f
                                     )
                                   : 0.0f;
-    drawRectangle(
+    drawHpBar(
         mCtx.mPixelTexture,
-        Vector2{
-            .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX + 1.0f,
-            .y = bossBarY - 1.0f
-        },
-        Vector2{.x = bossBarW + 2.0f, .y = bossBarH + 2.0f},
-        WHITE
+        bossBarRight,
+        bossBarY,
+        bossBarW,
+        bossBarH,
+        bossHpRatio
     );
-    drawRectangle(
-        mCtx.mPixelTexture,
-        Vector2{
-            .x = static_cast<float>(SCREEN_WIDTH) - bossMarginX, .y = bossBarY
-        },
-        Vector2{.x = bossBarW, .y = bossBarH},
-        GRAY
-    );
-    if (bossHpRatio > 0.0f) {
-      const float fillW = bossBarW * bossHpRatio;
-      drawRectangle(
-          mCtx.mPixelTexture,
-          Vector2{.x = bossMarginX + fillW, .y = bossBarY},
-          Vector2{.x = fillW, .y = bossBarH},
-          RED
-      );
-    }
   }
 }
 

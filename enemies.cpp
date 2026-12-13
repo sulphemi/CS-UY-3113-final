@@ -99,7 +99,17 @@ void Boss1::startRandomAttack() {
   mTelegraphTimer = ATTACK_TELEGRAPH_DURATION;
   mAttackHitboxSpawned = false;
   mAttacks.clear();
-  if (randi(0, 1) == 0) {
+  int choice = randi(0, 1);
+  while (choice == mLastAttack && mConsecutiveAttackCount >= 2) {
+    choice = randi(0, 1);
+  }
+  if (choice == mLastAttack) {
+    mConsecutiveAttackCount++;
+  } else {
+    mLastAttack = choice;
+    mConsecutiveAttackCount = 1;
+  }
+  if (choice == 0) {
     mBehaviorState = BEHAVIOR_SLASH;
     mStateTimer = ATTACK1_DURATION;
     if (mBossAtlas) mBossAtlas->setState(BOSS_ATTACK1, mFacingRight);
@@ -434,7 +444,17 @@ void Boss2::updateBehavior(
           // play the first 2 frames of the dash animation, then pick an attack
           mStateTimer -= deltaTime;
           if (mStateTimer <= 0.0f) {
-            switch (randi(0, 1)) {
+            int choice = randi(0, 1);
+            while (choice == mLastAttack && mConsecutiveAttackCount >= 2) {
+              choice = randi(0, 1);
+            }
+            if (choice == mLastAttack) {
+              mConsecutiveAttackCount++;
+            } else {
+              mLastAttack = choice;
+              mConsecutiveAttackCount = 1;
+            }
+            switch (choice) {
               case 0:
                 startDashAttack(ctx);
                 break;

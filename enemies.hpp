@@ -87,6 +87,8 @@ struct Boss1 : public PhysicsEntity {
   float mTelegraphTimer = 0.0f;
   bool mDashTeleported = false;
   bool mAttackHitboxSpawned = false;
+  int mLastAttack = -1;
+  int mConsecutiveAttackCount = 0;
 
   Boss1(BossAtlas* atlas, Vector2 position = {.x = 150.0f, .y = 60.0f});
 
@@ -139,6 +141,8 @@ struct Boss2 : public PhysicsEntity {
   std::queue<float> mSlashActivationTimes;
   bool mFirstSlashActivated = false;
   int mSlashAnimIndex = 0;
+  int mLastAttack = -1;
+  int mConsecutiveAttackCount = 0;
 
   Boss2(BossAtlas* atlas, Vector2 position = {.x = 0.0f, .y = 74.0f});
 

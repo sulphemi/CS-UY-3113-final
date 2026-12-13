@@ -46,8 +46,11 @@ struct GameContext {
   Texture2D mRoom1BgTexture = {};
   Texture2D mRoom2BgTexture = {};
   Texture2D mRoom3BgTexture = {};
+  Texture2D mScaffoldingBgTexture = {};
+  Texture2D mScaffoldingFgTexture = {};
 
   Music mBGM = {};
+  Music mScaffoldingBGM = {};
   Music mRoom2BGM = {};
   Music mRoom3BGM = {};
   Music* mCurrentBGM = nullptr;

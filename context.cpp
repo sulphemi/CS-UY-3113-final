@@ -45,8 +45,6 @@ void GameContext::updateCameraTarget(const Scene* scene, float deltaTime) {
   const float quarterViewH = (SCREEN_HEIGHT / 4.0f) / zoom;
   Vector2 clamped = {.x = target->x, .y = target->y - quarterViewH};
 
-  // TODO: camera control, uncomment when finished with all levels
-  /*
   Rectangle bounds = {};
   if (scene->getCameraBounds(bounds) && mCamera.zoom > 0.0f) {
     const float halfViewW = (SCREEN_WIDTH / 2.0f) / mCamera.zoom;
@@ -61,7 +59,7 @@ void GameContext::updateCameraTarget(const Scene* scene, float deltaTime) {
     clamped.y = (minY <= maxY) ? clamp(clamped.y, minY, maxY)
                                : (bounds.y + bounds.height / 2.0f);
   }
-  */
+
   if (deltaTime > 0.0f) {
     const float alpha = 1.0f - std::exp(-CAMERA_SMOOTH_SPEED * deltaTime);
     mCamera.target.x += (clamped.x - mCamera.target.x) * alpha;
@@ -146,7 +144,6 @@ void GameContext::reset() {
   mMainMenu->initialise();
   mLevel8thFloor->initialise();
   mLevelCrowbarTest->initialise();
-  mLevelScaffolding->initialise();
   mCurrentScene = mMainMenu.get();
   if (mCurrentBGM != &mBGM) {
     switchBGM(&mBGM, 0.0f);
@@ -163,11 +160,14 @@ void GameContext::init() {
   SetTargetFPS(FPS);
 
   mBGM = LoadMusicStream("assets/sounds/hakujo-rensa.mp3");
+  mScaffoldingBGM = LoadMusicStream("assets/sounds/celluloid.mp3");
+  mScaffoldingBGM.looping = true;
   mRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
   mRoom2BGM.looping = false;
   mRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");
   mRoom3BGM.looping = true;
   SetMusicVolume(mBGM, BGM_VOLUME);
+  SetMusicVolume(mScaffoldingBGM, 0.0f);
   SetMusicVolume(mRoom2BGM, 0.0f);
   SetMusicVolume(mRoom3BGM, 0.0f);
   SeekMusicStream(mRoom3BGM, ROOM3_BGM_START_TIME);
@@ -249,6 +249,10 @@ void GameContext::init() {
   mRoom1BgTexture = LoadTexture("assets/sprites/bg/room1bg.png");
   mRoom2BgTexture = LoadTexture("assets/sprites/bg/room2bg.png");
   mRoom3BgTexture = LoadTexture("assets/sprites/bg/room3bg.png");
+  mScaffoldingBgTexture =
+      LoadTexture("assets/sprites/levels/scaffolding/bg.png");
+  mScaffoldingFgTexture =
+      LoadTexture("assets/sprites/levels/scaffolding/fg.png");
 
   mFadeShader.load("assets/shaders/fade.glsl");
   mExplodeShader.load("assets/shaders/explode.glsl");
@@ -278,6 +282,7 @@ void GameContext::init() {
       Vector2{.x = 0.0f, .y = 0.0f},
       400.0f,
       &mRoom1BgTexture,
+      nullptr,
       [this](GameLevel& level) {
         level.mEnemies.push_back(
             std::make_unique<CrowbarEnemy>(
@@ -301,41 +306,49 @@ void GameContext::init() {
   mLevelScaffolding = std::make_unique<LevelScaffolding>(
       *this,
       std::vector<Platform>{
-          Platform({.x = -1520.0f, .y = 224.0f}, {.x = 320.0f, .y = 8.0f}),
-          Platform({.x = -1152.0f, .y = 208.0f}, {.x = 352.0f, .y = 8.0f}),
-          Platform({.x = -912.0f, .y = 200.0f}, {.x = 80.0f, .y = 16.0f}),
-          Platform({.x = -816.0f, .y = 216.0f}, {.x = 64.0f, .y = 16.0f}),
-          Platform({.x = -516.0f, .y = 188.0f}, {.x = 472.0f, .y = 24.0f}),
-          Platform({.x = -448.0f, .y = 112.0f}, {.x = 224.0f, .y = 8.0f}),
-          Platform({.x = -312.0f, .y = 160.0f}, {.x = 32.0f, .y = 32.0f}),
-          Platform({.x = -592.0f, .y = 80.0f}, {.x = 48.0f, .y = 8.0f}),
-          Platform({.x = -648.0f, .y = 56.0f}, {.x = 48.0f, .y = 8.0f}),
-          Platform({.x = -584.0f, .y = 24.0f}, {.x = 32.0f, .y = 8.0f}),
-          Platform({.x = -448.0f, .y = 0.0f}, {.x = 224.0f, .y = 8.0f}),
-          Platform({.x = 8.0f, .y = -16.0f}, {.x = 472.0f, .y = 24.0f}),
-          Platform({.x = -280.0f, .y = -16.0f}, {.x = 32.0f, .y = 8.0f}),
-          Platform({.x = -24.0f, .y = -58.0f}, {.x = 8.0f, .y = 60.0f}),
-          Platform({.x = -44.0f, .y = -44.0f}, {.x = 32.0f, .y = 32.0f}),
-          Platform({.x = -97.75f, .y = -32.0f}, {.x = 14.0f, .y = 8.0f}),
-          Platform({.x = 508.0f, .y = -19.0f}, {.x = 472.0f, .y = 4.0f}),
-          Platform({.x = 800.0f, .y = -43.0f}, {.x = 62.0f, .y = 8.0f}),
-          Platform({.x = 879.0f, .y = -69.0f}, {.x = 62.0f, .y = 8.0f}),
-          Platform({.x = 952.0f, .y = -96.0f}, {.x = 62.0f, .y = 8.0f}),
-          Platform({.x = 1108.5f, .y = -120.0f}, {.x = 231.0f, .y = 8.0f}),
-          Platform({.x = 1240.0f, .y = -152.0f}, {.x = 24.0f, .y = 8.0f}),
-          Platform({.x = 1264.0f, .y = -184.0f}, {.x = 24.0f, .y = 8.0f}),
-          Platform({.x = 1288.0f, .y = -216.0f}, {.x = 24.0f, .y = 8.0f}),
-          Platform({.x = 1114.0f, .y = -232.0f}, {.x = 260.0f, .y = 4.0f}),
-          Platform({.x = 960.0f, .y = -248.0f}, {.x = 34.0f, .y = 2.0f}),
-          Platform({.x = 928.0f, .y = -272.0f}, {.x = 34.0f, .y = 2.0f}),
-          Platform({.x = 984.0f, .y = -296.0f}, {.x = 34.0f, .y = 2.0f}),
-          Platform({.x = 1243.5f, .y = -312.0f}, {.x = 457.0f, .y = 2.0f}),
-          Platform({.x = 1536.0f, .y = -320.0f}, {.x = 76.5f, .y = 2.0f}),
+          Platform({.x = -1521.0f, .y = 270.0f}, {.x = 320.0f, .y = 8.0f}),
+          Platform({.x = -1153.0f, .y = 254.0f}, {.x = 352.0f, .y = 8.0f}),
+          Platform({.x = -913.0f, .y = 246.0f}, {.x = 80.0f, .y = 16.0f}),
+          Platform({.x = -817.0f, .y = 262.0f}, {.x = 64.0f, .y = 16.0f}),
+          Platform({.x = -517.0f, .y = 234.0f}, {.x = 472.0f, .y = 24.0f}),
+          Platform({.x = -449.0f, .y = 158.0f}, {.x = 224.0f, .y = 8.0f}),
+          Platform({.x = -313.0f, .y = 206.0f}, {.x = 32.0f, .y = 32.0f}),
+          Platform({.x = -593.0f, .y = 126.0f}, {.x = 48.0f, .y = 8.0f}),
+          Platform({.x = -649.0f, .y = 102.0f}, {.x = 48.0f, .y = 8.0f}),
+          Platform({.x = -585.0f, .y = 70.0f}, {.x = 32.0f, .y = 8.0f}),
+          Platform({.x = -449.0f, .y = 46.0f}, {.x = 224.0f, .y = 8.0f}),
+          Platform({.x = 7.0f, .y = 30.0f}, {.x = 472.0f, .y = 24.0f}),
+          Platform({.x = -281.0f, .y = 30.0f}, {.x = 32.0f, .y = 8.0f}),
+          Platform({.x = -25.0f, .y = -12.0f}, {.x = 8.0f, .y = 60.0f}),
+          Platform({.x = -45.0f, .y = 2.0f}, {.x = 32.0f, .y = 32.0f}),
+          Platform({.x = -98.75f, .y = 14.0f}, {.x = 14.0f, .y = 8.0f}),
+          Platform({.x = 507.0f, .y = 27.0f}, {.x = 472.0f, .y = 4.0f}),
+          Platform({.x = 799.0f, .y = 3.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 878.0f, .y = -23.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 951.0f, .y = -50.0f}, {.x = 62.0f, .y = 8.0f}),
+          Platform({.x = 1107.5f, .y = -74.0f}, {.x = 231.0f, .y = 8.0f}),
+          Platform({.x = 1239.0f, .y = -106.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1263.0f, .y = -138.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1287.0f, .y = -170.0f}, {.x = 24.0f, .y = 8.0f}),
+          Platform({.x = 1113.0f, .y = -186.0f}, {.x = 260.0f, .y = 4.0f}),
+          Platform({.x = 959.0f, .y = -202.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 927.0f, .y = -226.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 983.0f, .y = -250.0f}, {.x = 34.0f, .y = 2.0f}),
+          Platform({.x = 1242.5f, .y = -266.0f}, {.x = 457.0f, .y = 2.0f}),
+          Platform({.x = 1535.0f, .y = -274.0f}, {.x = 76.5f, .y = 2.0f}),
+          Platform({.x = -1671.5f, .y = 257.0f}, {.x = 11.0f, .y = 18.0f}),
       },
       Vector2{.x = -1546.0f, .y = 220.0f},
       1000.0f,
-      &mRoom1BgTexture
+      &mScaffoldingBgTexture,
+      &mScaffoldingFgTexture,
+      [this](GameLevel& /*level*/) {
+        if (mCurrentBGM != &mScaffoldingBGM) {
+          switchBGM(&mScaffoldingBGM, 0.0f);
+        }
+      }
   );
+  mLevelScaffolding->mBackgroundColor = CREAM_WHITE;
 
   mLevel8thFloor = std::make_unique<Level8thFloor>(
       *this,
@@ -347,6 +360,7 @@ void GameContext::init() {
       Vector2{.x = 0.0f, .y = 0.0f},
       400.0f,
       &mRoom1BgTexture,
+      nullptr,
       [this](GameLevel& level) {
         level.mEnemies.push_back(
             std::make_unique<Boss1>(
@@ -364,6 +378,7 @@ void GameContext::init() {
       Vector2{.x = -40.0f, .y = 79.0f},
       400.0f,
       &mRoom3BgTexture,
+      nullptr,
       [this](GameLevel& level) {
         switchBGM(&mRoom3BGM, -1.0f);
         level.mEnemies.push_back(
@@ -616,6 +631,8 @@ void GameContext::shutdown() {
   mExplodeShader.unload();
   mFadeShader.unload();
   UnloadTexture(mWarningTexture);
+  UnloadTexture(mScaffoldingFgTexture);
+  UnloadTexture(mScaffoldingBgTexture);
   UnloadTexture(mRoom3BgTexture);
   UnloadTexture(mRoom2BgTexture);
   UnloadTexture(mRoom1BgTexture);
@@ -665,6 +682,7 @@ void GameContext::shutdown() {
   UnloadSound(mHitSound);
   UnloadMusicStream(mRoom3BGM);
   UnloadMusicStream(mRoom2BGM);
+  UnloadMusicStream(mScaffoldingBGM);
   UnloadMusicStream(mBGM);
   CloseAudioDevice();
   CloseWindow();

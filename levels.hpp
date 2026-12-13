@@ -19,6 +19,7 @@ struct GameLevel : Scene {
   Vector2 mSpawnPosition;
   float mFallBoundary;
   const Texture2D* mBgTexture;
+  const Texture2D* mFgTexture;
   std::function<void(GameLevel&)> mOnInit;
   mutable Vector2 mCameraTarget = {};
 
@@ -28,6 +29,7 @@ struct GameLevel : Scene {
       Vector2 spawnPosition,
       float fallBoundary = 400.0f,
       const Texture2D* bgTexture = nullptr,
+      const Texture2D* fgTexture = nullptr,
       std::function<void(GameLevel&)> onInit = nullptr
   );
 
@@ -37,6 +39,7 @@ struct GameLevel : Scene {
   void updateTransition(float deltaTime) override;
   void update(float deltaTime) override;
   virtual void renderBackground() const;
+  virtual void renderForeground() const;
   virtual void renderRoomExtras() const {}
   void render() override;
   void renderUI() override;

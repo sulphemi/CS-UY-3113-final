@@ -14,6 +14,7 @@ GameLevel::GameLevel(
     Vector2 spawnPosition,
     float fallBoundary,
     const Texture2D* bgTexture,
+    const Texture2D* fgTexture,
     std::function<void(GameLevel&)> onInit
 ) :
     Scene(ctx),
@@ -21,6 +22,7 @@ GameLevel::GameLevel(
     mSpawnPosition(spawnPosition),
     mFallBoundary(fallBoundary),
     mBgTexture(bgTexture),
+    mFgTexture(fgTexture),
     mOnInit(std::move(onInit)) {
   mPlayer.mPlayerAtlas = mCtx.mCatAtlas.get();
 }
@@ -235,6 +237,29 @@ void GameLevel::renderBackground() const {
   }
 }
 
+void GameLevel::renderForeground() const {
+  if (mFgTexture) {
+    DrawTexturePro(
+        *mFgTexture,
+        Rectangle{
+            .x = 0.0f,
+            .y = 0.0f,
+            .width = static_cast<float>(mFgTexture->width),
+            .height = static_cast<float>(mFgTexture->height),
+        },
+        Rectangle{
+            .x = -static_cast<float>(mFgTexture->width) / 2.0f,
+            .y = -static_cast<float>(mFgTexture->height) / 2.0f,
+            .width = static_cast<float>(mFgTexture->width),
+            .height = static_cast<float>(mFgTexture->height),
+        },
+        Vector2{.x = 0.0f, .y = 0.0f},
+        0.0f,
+        WHITE
+    );
+  }
+}
+
 void GameLevel::render() {
   ClearBackground(mBackgroundColor);
   renderBackground();
@@ -267,6 +292,7 @@ void GameLevel::render() {
         {.x = 1.0f, .y = 1.0f}
     );
   }
+  renderForeground();
 #ifdef DEBUG
   if (mPlayer.mHitbox) {
     mPlayer.mHitbox->render(mPlayer.mPosition, mCtx.mPixelTexture);
@@ -407,6 +433,7 @@ TimedGameLevel::TimedGameLevel(
         spawnPosition,
         fallBoundary,
         bgTexture,
+        nullptr,
         std::move(onInit)
     ),
     mNextScene(nextScene),

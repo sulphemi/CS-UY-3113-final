@@ -12,6 +12,7 @@ slash: https://pixabay.com/sound-effects/film-special-effects-sword-thud-47635/
 sword-clash: https://pixabay.com/sound-effects/film-special-effects-sword-clashhit-393837/
 crowbar-swing: https://pixabay.com/sound-effects/film-special-effects-item-swing-sfx-2-409076/
 street-ambient: https://pixabay.com/sound-effects/city-street-ambience-traffic-410714/
+door: https://pixabay.com/sound-effects/household-door-open-close-45475/
 
 taiji shader: https://www.shadertoy.com/view/fcjcRz
 

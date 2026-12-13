@@ -1,9 +1,12 @@
 #include "context.hpp"
 
+#include <raylib.h>
+
 #include <cmath>
 #include <vector>
 
 #include "levels.hpp"
+#include "scene.hpp"
 #include "utils.hpp"
 
 const char* const TITLE = "cat";
@@ -84,7 +87,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevel8thFloor.get();
+  GameLevel* startingLevel = mLevelExterior.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();
@@ -165,12 +168,15 @@ void GameContext::init() {
   mBGM = LoadMusicStream("assets/sounds/hakujo-rensa.mp3");
   mScaffoldingBGM = LoadMusicStream("assets/sounds/celluloid.mp3");
   mScaffoldingBGM.looping = true;
+  mExteriorBGM = LoadMusicStream("assets/sounds/street-ambience.mp3");
+  mExteriorBGM.looping = true;
   mRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
   mRoom2BGM.looping = false;
   mRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");
   mRoom3BGM.looping = true;
   SetMusicVolume(mBGM, BGM_VOLUME);
   SetMusicVolume(mScaffoldingBGM, 0.0f);
+  SetMusicVolume(mExteriorBGM, 0.0f);
   SetMusicVolume(mRoom2BGM, 0.0f);
   SetMusicVolume(mRoom3BGM, 0.0f);
   SeekMusicStream(mRoom3BGM, ROOM3_BGM_START_TIME);
@@ -257,6 +263,8 @@ void GameContext::init() {
       LoadTexture("assets/sprites/levels/scaffolding/bg.png");
   mScaffoldingFgTexture =
       LoadTexture("assets/sprites/levels/scaffolding/fg.png");
+  mExteriorBgTexture = LoadTexture("assets/sprites/levels/exterior/bg.png");
+  mExteriorFgTexture = LoadTexture("assets/sprites/levels/exterior/fg.png");
 
   mFadeShader.load("assets/shaders/fade.glsl");
   mExplodeShader.load("assets/shaders/explode.glsl");
@@ -368,9 +376,28 @@ void GameContext::init() {
               )
           );
         }
-      }
+      },
+      CREAM_WHITE
   );
-  mLevelScaffolding->mBackgroundColor = CREAM_WHITE;
+
+  mLevelExterior = std::make_unique<LevelExterior>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = -365.0f, .y = -4.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 400.0f, .y = -2.0f}, {.x = 32.0f, .y = 396.0f}),
+          Platform({.x = 15.0f, .y = 219.5f}, {.x = 808.0f, .y = 47.0f}),
+      },
+      Vector2{.x = 0.0f, .y = 180.0f},
+      400.0f,
+      &mExteriorBgTexture,
+      &mExteriorFgTexture,
+      [this](GameLevel&) {
+        if (mCurrentBGM != &mExteriorBGM) {
+          switchBGM(&mExteriorBGM, 0.0f);
+        }
+      },
+      CREAM_WHITE
+  );
 
   mLevel8thFloor = std::make_unique<Level8thFloor>(
       *this,
@@ -644,6 +671,7 @@ void GameContext::shutdown() {
   mLevelDomainExp1.reset();
   mLevelDomainExp2.reset();
   mLevel8thFloor.reset();
+  mLevelExterior.reset();
   mLevelScaffolding.reset();
   mLevelCrowbarTest.reset();
   mPlasmaShader.unload();
@@ -654,6 +682,8 @@ void GameContext::shutdown() {
   mFadeShader.unload();
   UnloadTexture(mInteractTexture);
   UnloadTexture(mWarningTexture);
+  UnloadTexture(mExteriorFgTexture);
+  UnloadTexture(mExteriorBgTexture);
   UnloadTexture(mScaffoldingFgTexture);
   UnloadTexture(mScaffoldingBgTexture);
   UnloadTexture(mRoom3BgTexture);
@@ -705,6 +735,7 @@ void GameContext::shutdown() {
   UnloadSound(mHitSound);
   UnloadMusicStream(mRoom3BGM);
   UnloadMusicStream(mRoom2BGM);
+  UnloadMusicStream(mExteriorBGM);
   UnloadMusicStream(mScaffoldingBGM);
   UnloadMusicStream(mBGM);
   CloseAudioDevice();

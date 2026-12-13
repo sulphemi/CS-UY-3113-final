@@ -30,7 +30,8 @@ struct GameLevel : Scene {
       float fallBoundary = 400.0f,
       const Texture2D* bgTexture = nullptr,
       const Texture2D* fgTexture = nullptr,
-      std::function<void(GameLevel&)> onInit = nullptr
+      std::function<void(GameLevel&)> onInit = nullptr,
+      Color backgroundColor = EIGENGRAU
   );
 
   virtual void defeatEnemy(size_t index);
@@ -56,6 +57,12 @@ struct Level8thFloor : public GameLevel {
 };
 
 struct LevelScaffolding : public GameLevel {
+  using GameLevel::GameLevel;
+
+  float getCameraZoom() const override { return SCREEN_SCALE; }
+};
+
+struct LevelExterior : public GameLevel {
   using GameLevel::GameLevel;
 
   float getCameraZoom() const override { return SCREEN_SCALE; }

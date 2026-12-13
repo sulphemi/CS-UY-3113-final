@@ -48,9 +48,12 @@ struct GameContext {
   Texture2D mRoom3BgTexture = {};
   Texture2D mScaffoldingBgTexture = {};
   Texture2D mScaffoldingFgTexture = {};
+  Texture2D mExteriorBgTexture = {};
+  Texture2D mExteriorFgTexture = {};
 
   Music mBGM = {};
   Music mScaffoldingBGM = {};
+  Music mExteriorBGM = {};
   Music mRoom2BGM = {};
   Music mRoom3BGM = {};
   Music* mCurrentBGM = nullptr;
@@ -99,6 +102,7 @@ struct GameContext {
   std::unique_ptr<EndScreen> mFallMenu;
   std::unique_ptr<GameLevel> mLevelCrowbarTest;
   std::unique_ptr<GameLevel> mLevelScaffolding;
+  std::unique_ptr<GameLevel> mLevelExterior;
   std::unique_ptr<GameLevel> mLevel8thFloor;
   std::unique_ptr<GameLevel> mLevelDomainExp2;
   std::unique_ptr<GameLevel> mLevelDomainExp1;

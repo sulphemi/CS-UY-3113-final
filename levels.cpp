@@ -15,7 +15,8 @@ GameLevel::GameLevel(
     float fallBoundary,
     const Texture2D* bgTexture,
     const Texture2D* fgTexture,
-    std::function<void(GameLevel&)> onInit
+    std::function<void(GameLevel&)> onInit,
+    Color backgroundColor
 ) :
     Scene(ctx),
     mPlatforms(std::move(platforms)),
@@ -24,6 +25,7 @@ GameLevel::GameLevel(
     mBgTexture(bgTexture),
     mFgTexture(fgTexture),
     mOnInit(std::move(onInit)) {
+  mBackgroundColor = backgroundColor;
   mPlayer.mPlayerAtlas = mCtx.mCatAtlas.get();
 }
 

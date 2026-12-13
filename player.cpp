@@ -86,6 +86,10 @@ void Player::takeDamage(float knockbackVelocityX) {
   mAttackHitboxSpawned = false;
   mAttacks.clear();
   mRollTimer = 0.0f;
+  mRollDelayFrames = 0;
+  mJumpBufferTimer = 0.0f;
+  mAttackBufferTimer = 0.0f;
+  mRollBufferTimer = 0.0f;
   mVelocity.x = 0.0f;
   mHurtTimer = HURT_DURATION;
   mInvunerable = true;
@@ -97,25 +101,43 @@ void Player::takeDamage(float knockbackVelocityX) {
   }
 }
 
-// TODO: decouple actions from button press, add input buffers
 void Player::processInput() {
+  if (IsKeyPressed(KEY_C)) {
+    mRollBufferTimer = ROLL_BUFFER_DURATION;
+  }
+  if (IsKeyPressed(KEY_Z) && !mInTrigger) {
+    mJumpBufferTimer = JUMP_BUFFER_DURATION;
+  }
+  if (IsKeyPressed(KEY_X)) {
+    mAttackBufferTimer = ATTACK_BUFFER_DURATION;
+  }
+
   if (mHurtTimer > 0.0f) {
     mVelocity.x = 0.0f;
     return;
   }
-  if (IsKeyPressed(KEY_C) && mRollCooldown <= 0.0f && mRollTimer <= 0.0f &&
-      mIsGrounded) {
+
+  if (mRollDelayFrames > 0) {
     if (IsKeyDown(KEY_LEFT) && !IsKeyDown(KEY_RIGHT)) {
       mFacingRight = false;
     } else if (IsKeyDown(KEY_RIGHT) && !IsKeyDown(KEY_LEFT)) {
       mFacingRight = true;
     }
-    mRollTimer = mRollDuration;
-    mRollCooldown = mRollCooldownDuration;
-    mInvunerable = true;
-    mAttackTimer = 0.0f;
-    mAttackHitboxSpawned = false;
-    mAttacks.clear();
+    mRollDelayFrames--;
+    if (mRollDelayFrames == 0) {
+      mRollTimer = mRollDuration;
+      mRollCooldown = mRollCooldownDuration;
+      mInvunerable = true;
+      mAttackTimer = 0.0f;
+      mAttackHitboxSpawned = false;
+      mAttacks.clear();
+    }
+  } else if (
+      mRollBufferTimer > 0.0f && mRollCooldown <= 0.0f && mRollTimer <= 0.0f &&
+      mIsGrounded
+  ) {
+    mRollDelayFrames = ROLL_DELAY_FRAMES;
+    mRollBufferTimer = 0.0f;
   }
 
   if (mRollTimer > 0.0f) {
@@ -144,15 +166,17 @@ void Player::processInput() {
   const float speed = mIsSlowWalking ? mSlowWalkSpeed : mMoveSpeed;
   mVelocity.x = moveDir * speed;
 
-  if ((IsKeyPressed(KEY_Z) && mIsGrounded && !mInTrigger)) {
+  if (mJumpBufferTimer > 0.0f && mIsGrounded && !mInTrigger) {
     mVelocity.y = mJumpSpeed;
     mIsGrounded = false;
+    mJumpBufferTimer = 0.0f;
   }
 
-  if (IsKeyPressed(KEY_X) && mAttackCooldown <= 0.0f && mIsGrounded) {
+  if (mAttackBufferTimer > 0.0f && mAttackCooldown <= 0.0f && mIsGrounded) {
     mAttackTimer = mAttackDuration;
     mAttackCooldown = mAttackCooldownDuration;
     mAttackHitboxSpawned = false;
+    mAttackBufferTimer = 0.0f;
     if (mPlayerAtlas && mPlayerAtlas->mSprites[PlayerState::ATTACK]) {
       mPlayerAtlas->mSprites[PlayerState::ATTACK]->mCurrentFrame = 0;
       mPlayerAtlas->mSprites[PlayerState::ATTACK]->mElapsedTime = 0.0;
@@ -214,6 +238,18 @@ void Player::update(
     mRollCooldown -= deltaTime;
     if (mRollCooldown < 0.0f) mRollCooldown = 0.0f;
   }
+  if (mJumpBufferTimer > 0.0f) {
+    mJumpBufferTimer -= deltaTime;
+    if (mJumpBufferTimer < 0.0f) mJumpBufferTimer = 0.0f;
+  }
+  if (mAttackBufferTimer > 0.0f) {
+    mAttackBufferTimer -= deltaTime;
+    if (mAttackBufferTimer < 0.0f) mAttackBufferTimer = 0.0f;
+  }
+  if (mRollBufferTimer > 0.0f) {
+    mRollBufferTimer -= deltaTime;
+    if (mRollBufferTimer < 0.0f) mRollBufferTimer = 0.0f;
+  }
 
   updatePhysics(deltaTime, platforms);
 }
@@ -244,4 +280,3 @@ void Player::updateAnimationState() const {
     mPlayerAtlas->setState(PlayerState::IDLE, mFacingRight);
   }
 }
-

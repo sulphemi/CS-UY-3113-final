@@ -64,6 +64,10 @@ struct Player : public PhysicsEntity {
   static constexpr float ROLL_SPEED = 100.0f;
   static constexpr float HURT_DURATION = 4.0f / 12.0f;
   static constexpr float HURT_IFRAMES_DURATION = 0.5f;
+  static constexpr float JUMP_BUFFER_DURATION = 0.1f;
+  static constexpr float ATTACK_BUFFER_DURATION = 0.12f;
+  static constexpr float ROLL_BUFFER_DURATION = 0.1f;
+  static constexpr int ROLL_DELAY_FRAMES = 2;
 
   PlayerAtlas* mPlayerAtlas = nullptr;
   bool mFacingRight = true;
@@ -85,6 +89,10 @@ struct Player : public PhysicsEntity {
   float mRollDuration = 7.0f / 12.0f;
   float mRollCooldown = 0.0f;
   float mRollCooldownDuration = 0.4f;
+  float mJumpBufferTimer = 0.0f;
+  float mAttackBufferTimer = 0.0f;
+  float mRollBufferTimer = 0.0f;
+  int mRollDelayFrames = 0;
   float mHurtTimer = 0.0f;
   float mInvulnerableTimer = 0.0f;
 

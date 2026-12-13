@@ -753,6 +753,17 @@ void CrowbarEnemy::updateBehavior(
         break;
       }
       mFacingRight = dx >= 0.0f;
+      if (mIsGrounded && mHasGroundBounds) {
+        const RectangleHitbox* hitbox = getHitbox();
+        const float halfW = hitbox ? hitbox->mDim.x / 2.0f : 0.0f;
+        const float centerX = mPosition.x + (hitbox ? hitbox->mOffset.x : 0.0f);
+        if ((mFacingRight && centerX + halfW >= mGroundRight) ||
+            (!mFacingRight && centerX - halfW <= mGroundLeft)) {
+          mVelocity.x = 0.0f;
+          mCrowbarAtlas.setState(CROWBAR_IDLE, mFacingRight);
+          break;
+        }
+      }
       mVelocity.x = (mFacingRight ? 1.0f : -1.0f) * RUN_SPEED;
       mCrowbarAtlas.setState(CROWBAR_RUN, mFacingRight);
       break;

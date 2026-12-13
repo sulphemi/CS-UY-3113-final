@@ -60,6 +60,11 @@ void PhysicsEntity::checkCollisionY(const std::vector<Platform>& platforms) {
         mPosition.y = platformTop - hitbox->mOffset.y - halfH;
         mVelocity.y = 0.0f;
         mIsGrounded = true;
+        mHasGroundBounds = true;
+        mGroundLeft = platform.mPosition.x + platform.mHitbox.mOffset.x -
+                      platform.mHitbox.mDim.x / 2.0f;
+        mGroundRight = platform.mPosition.x + platform.mHitbox.mOffset.x +
+                       platform.mHitbox.mDim.x / 2.0f;
       } else if (mVelocity.y < 0.0f) {
         const float platformBottom = platform.mPosition.y +
                                      platform.mHitbox.mOffset.y +

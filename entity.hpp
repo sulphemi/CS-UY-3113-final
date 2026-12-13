@@ -45,6 +45,9 @@ struct PhysicsEntity : public Entity {
   float mKnockbackVelocityX = 0.0f;
   float mExternalVelocityX = 0.0f;
   bool mIsGrounded = false;
+  bool mHasGroundBounds = false;
+  float mGroundLeft = 0.0f;
+  float mGroundRight = 0.0f;
   float mGravity = 540.0f;
   int mHp = 1;
   int mMaxHp = 1;

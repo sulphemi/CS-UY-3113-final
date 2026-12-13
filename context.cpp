@@ -267,7 +267,9 @@ void GameContext::init() {
   mLevelCrowbarTest = std::make_unique<GameLevel>(
       *this,
       std::vector<Platform>{
-          Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
+          Platform({.x = -150.0f, .y = 100.0f}, {.x = 120.0f, .y = 32.0f}),
+          Platform({.x = 0.0f, .y = 100.0f}, {.x = 120.0f, .y = 32.0f}),
+          Platform({.x = 150.0f, .y = 100.0f}, {.x = 120.0f, .y = 32.0f}),
           Platform({.x = -416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
           Platform({.x = 416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
       },

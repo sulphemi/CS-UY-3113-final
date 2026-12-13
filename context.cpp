@@ -84,7 +84,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevel8thFloor.get();
+  GameLevel* startingLevel = mLevelScaffolding.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();
@@ -345,9 +345,27 @@ void GameContext::init() {
       1000.0f,
       &mScaffoldingBgTexture,
       &mScaffoldingFgTexture,
-      [this](GameLevel& /*level*/) {
+      [this](GameLevel& level) {
         if (mCurrentBGM != &mScaffoldingBGM) {
           switchBGM(&mScaffoldingBGM, 0.0f);
+        }
+        static constexpr std::array<Vector2, 6> CROWBAR_SPAWNS = {{
+            {.x = -1255.0f, .y = 244.0f},
+            {.x = -510.0f, .y = 217.0f},
+            {.x = 104.0f, .y = 4.0f},
+            {.x = 429.0f, .y = 16.0f},
+            {.x = 612.0f, .y = 15.0f},
+            {.x = 1088.0f, .y = -88.0f},
+        }};
+        for (const Vector2& pos : CROWBAR_SPAWNS) {
+          level.mEnemies.push_back(
+              std::make_unique<CrowbarEnemy>(
+                  &mCrowbarIdleTexture,
+                  &mCrowbarRunTexture,
+                  &mCrowbarAttackTexture,
+                  pos
+              )
+          );
         }
       }
   );

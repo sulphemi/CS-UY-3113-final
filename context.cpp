@@ -8,7 +8,17 @@
 const char* const TITLE = "cat";
 
 void GameContext::playSlashSound() {
-  PlaySound(mSlashSounds[mSlashSoundIndex]);
+  constexpr float BASE_SLASH_SOUND_VOLUME = 0.15f;
+  int activeCount = 0;
+  for (const Sound& s : mSlashSounds) {
+    if (IsSoundPlaying(s)) {
+      activeCount++;
+    }
+  }
+  const float volume = BASE_SLASH_SOUND_VOLUME / std::sqrt(activeCount + 1);
+  Sound& sound = mSlashSounds[mSlashSoundIndex];
+  SetSoundVolume(sound, volume);
+  PlaySound(sound);
   mSlashSoundIndex = (mSlashSoundIndex + 1) % mSlashSounds.size();
 }
 
@@ -152,6 +162,7 @@ void GameContext::init() {
   mHurtSound = LoadSound("assets/sounds/hurt.mp3");
   mSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
   mSwordClashSound = LoadSound("assets/sounds/sword-clash.mp3");
+
   for (Sound& slashSound : mSlashSounds) {
     slashSound = LoadSound("assets/sounds/slash.ogg");
     SetSoundVolume(slashSound, 0.15f);

@@ -28,6 +28,7 @@ constexpr float FIXED_TIMESTEP = 1.0f / FPS;
 constexpr float BGM_VOLUME = 0.33f;
 constexpr float ROOM2_DURATION = 64.37f;
 constexpr float ROOM3_BGM_START_TIME = 58.174f;
+constexpr size_t SLASH_SOUND_COUNT = 6;
 
 constexpr int PLAYER_MAX_HP = 10;
 constexpr int BOSS_MAX_HP = 30;

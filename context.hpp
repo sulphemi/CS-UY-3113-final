@@ -38,7 +38,7 @@ struct GameContext {
   Sound mHurtSound = {};
   Sound mSwordSwingSound = {};
   Sound mSwordClashSound = {};
-  std::array<Sound, 6> mSlashSounds = {};
+  std::array<Sound, SLASH_SOUND_COUNT> mSlashSounds = {};
   size_t mSlashSoundIndex = 0;
 
   Texture2D mRoom1BgTexture = {};

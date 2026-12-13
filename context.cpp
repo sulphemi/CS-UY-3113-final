@@ -338,7 +338,7 @@ void GameContext::init() {
           Platform({.x = 1535.0f, .y = -274.0f}, {.x = 76.5f, .y = 2.0f}),
           Platform({.x = -1671.5f, .y = 257.0f}, {.x = 11.0f, .y = 18.0f}),
       },
-      Vector2{.x = -1546.0f, .y = 220.0f},
+      Vector2{.x = -1618.0f, .y = 264.0f},
       1000.0f,
       &mScaffoldingBgTexture,
       &mScaffoldingFgTexture,

@@ -36,12 +36,15 @@ void GameContext::switchBGM(Music* nextMusic, float seekSeconds) {
   UpdateMusicStream(*mCurrentBGM);
 }
 
-void GameContext::updateCameraTarget(const Scene* scene) {
+void GameContext::updateCameraTarget(const Scene* scene, float deltaTime) {
   if (!scene) return;
   const Vector2* target = scene->getCameraTarget();
   if (!target) return;
 
-  Vector2 clamped = *target;
+  const float zoom = mCamera.zoom > 0.0f ? mCamera.zoom : 1.0f;
+  const float quarterViewH = (SCREEN_HEIGHT / 4.0f) / zoom;
+  Vector2 clamped = {.x = target->x, .y = target->y - quarterViewH};
+
   Rectangle bounds = {};
   if (scene->getCameraBounds(bounds) && mCamera.zoom > 0.0f) {
     const float halfViewW = (SCREEN_WIDTH / 2.0f) / mCamera.zoom;
@@ -56,7 +59,13 @@ void GameContext::updateCameraTarget(const Scene* scene) {
     clamped.y = (minY <= maxY) ? clamp(clamped.y, minY, maxY)
                                : (bounds.y + bounds.height / 2.0f);
   }
-  mCamera.target = clamped;
+  if (deltaTime > 0.0f) {
+    const float alpha = 1.0f - std::exp(-CAMERA_SMOOTH_SPEED * deltaTime);
+    mCamera.target.x += (clamped.x - mCamera.target.x) * alpha;
+    mCamera.target.y += (clamped.y - mCamera.target.y) * alpha;
+  } else {
+    mCamera.target = clamped;
+  }
 }
 
 void GameContext::setupGameCamera(const Scene* scene) {
@@ -66,6 +75,9 @@ void GameContext::setupGameCamera(const Scene* scene) {
   };
   mCamera.rotation = 0.0f;
   mCamera.zoom = scene->getCameraZoom();
+  if (const Vector2* target = scene->getCameraTarget()) {
+    mCamera.target = *target;
+  }
   updateCameraTarget(scene);
 }
 
@@ -345,7 +357,7 @@ void GameContext::update(float deltaTime) {
     }
   }
 
-  updateCameraTarget(mCurrentScene);
+  updateCameraTarget(mCurrentScene, FIXED_TIMESTEP);
 
   mTimeAccumulator = deltaTime;
 }
@@ -369,7 +381,7 @@ void GameContext::updateTransition(float deltaTime) {
     }
   }
 
-  updateCameraTarget(mCurrentScene);
+  updateCameraTarget(mCurrentScene, FIXED_TIMESTEP);
 
   mTimeAccumulator = deltaTime;
 }

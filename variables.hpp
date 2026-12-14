@@ -18,7 +18,7 @@ enum AppStatus : char {
 
 constexpr int ORIGINAL_WIDTH = 640;
 constexpr int ORIGINAL_HEIGHT = 360;
-constexpr int SCREEN_SCALE = 2;
+constexpr int SCREEN_SCALE = 3;
 constexpr Vector2 SCREEN_SCALE_VEC = {.x = SCREEN_SCALE, .y = SCREEN_SCALE};
 constexpr int SCREEN_WIDTH = ORIGINAL_WIDTH * SCREEN_SCALE;
 constexpr int SCREEN_HEIGHT = ORIGINAL_HEIGHT * SCREEN_SCALE;

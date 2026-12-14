@@ -378,6 +378,18 @@ void GameContext::init() {
               )
           );
         }
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = 1567.0f, .y = -341.5f},
+                nullptr,
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 80.0f, .y = 90.0f},
+                    Vector2{.x = 0.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() { mTransition.start(mLevel8thFloor.get(), *this); }
+            )
+        );
       },
       CREAM_WHITE
   );

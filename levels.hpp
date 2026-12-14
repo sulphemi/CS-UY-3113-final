@@ -61,6 +61,7 @@ struct LevelScaffolding : public GameLevel {
   using GameLevel::GameLevel;
 
   float getCameraZoom() const override { return SCREEN_SCALE; }
+  void processInput(float deltaTime) override;
   void onFall() override;
 };
 

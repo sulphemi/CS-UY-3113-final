@@ -155,6 +155,15 @@ void Level8thFloor::processInput(float deltaTime) {
   }
 }
 
+void LevelScaffolding::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
+  // temporary debug feature, remove later
+  if (IsKeyPressed(KEY_END)) {
+    mPlayer.mPosition = Vector2{.x = 1567.0f, .y = -341.5f};
+    mPlayer.mVelocity = Vector2{.x = 0.0f, .y = 0.0f};
+  }
+}
+
 void GameLevel::updateTransition(float deltaTime) {
   for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
     enemy->updateBehavior(deltaTime, mPlayer.mPosition, mCtx);

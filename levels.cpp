@@ -819,6 +819,14 @@ void LevelDomainExp1::applyAuraPush() {
 }
 
 void LevelDomainExp1::update(float deltaTime) {
+  if (mCtx.mCurrentBGM == &mCtx.mRoom2BGM &&
+      IsMusicStreamPlaying(mCtx.mRoom2BGM)) {
+    const float musicTime = GetMusicTimePlayed(mCtx.mRoom2BGM);
+    if (musicTime > mElapsed) {
+      mElapsed = musicTime;
+    }
+  }
+
   if (mPhase == PHASE_1 && mElapsed >= PHASE_2_START_TIME) {
     enterPhase2();
   }

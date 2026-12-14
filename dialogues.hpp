@@ -5,6 +5,15 @@ namespace Dialogues {
 
 // clang-format off
 
+inline constexpr DialogueLine HALLWAY_DOOR_BLOCKED[] = {
+    {"YOU", "(That student is blocking the door to the stairs...)"},
+    {"",    "(Press [X] to ask them nicely to move)"},
+};
+
+inline constexpr DialogueLine ELEVATOR[] = {
+    {"YOU", "(This is just the second floor, I shouldn't take the elevator...)"},
+};
+
 inline constexpr DialogueLine ENGINEER_FIRST_TALK[] = {
     {"YOU",      "Excuse me, I want to cross the street"},
     {"ENGINEER", "Sorry, we're repainting the street"},

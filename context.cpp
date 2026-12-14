@@ -450,6 +450,46 @@ void GameContext::init() {
         if (mCurrentBGM != &mMenuBGM) {
           switchBGM(&mMenuBGM, 0.0f);
         }
+        if (mGameState.mDoorBlockerAlive) {
+          level.mEnemies.push_back(
+              std::make_unique<DoorBlockerEntity>(
+                  &mPlayerIdleTexture, Vector2{.x = -180.0f, .y = 29.0f}
+              )
+          );
+        }
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = -177.0f, .y = 29.0f},
+                nullptr,
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 21.0f, .y = 45.0f},
+                    Vector2{.x = 0.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() {
+                  if (mGameState.mDoorBlockerAlive) {
+                    mDialogue.start(Dialogues::HALLWAY_DOOR_BLOCKED, *this);
+                  } else {
+                    PlaySound(mDoorSound);
+                    mTransition.start(mLevelExterior.get(), *this);
+                  }
+                }
+            )
+        );
+        for (const float elevatorX : {-243.0f, -304.0f}) {
+          level.mInteractables.push_back(
+              std::make_unique<Interactable>(
+                  Vector2{.x = elevatorX, .y = 29.0f},
+                  nullptr,
+                  std::make_unique<RectangleHitbox>(
+                      Vector2{.x = 34.5f, .y = 45.0f},
+                      Vector2{.x = 0.0f, .y = 0.0f},
+                      HitboxType::TRIGGER
+                  ),
+                  [this]() { mDialogue.start(Dialogues::ELEVATOR, *this); }
+              )
+          );
+        }
         level.mInteractables.push_back(
             std::make_unique<Interactable>(
                 Vector2{.x = 318.0f, .y = 28.0f},
@@ -465,11 +505,10 @@ void GameContext::init() {
                       mLevelClassroom.get(),
                       *this,
                       TransitionOptions{
-                          .mOnSceneInit =
-                              [this]() {
-                                mLevelClassroom->mPlayer.mPosition =
-                                    Vector2{.x = 85.5f, .y = 48.0f};
-                              },
+                          .mOnSceneInit = [this]() {
+                            mLevelClassroom->mPlayer.mPosition =
+                                Vector2{.x = 85.5f, .y = 48.0f};
+                          },
                       }
                   );
                 }

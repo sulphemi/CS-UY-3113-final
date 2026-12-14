@@ -177,6 +177,14 @@ void LevelClassroom::processInput(float deltaTime) {
   }
 }
 
+void LevelHallway::defeatEnemy(size_t index) {
+  if (index < mEnemies.size() &&
+      dynamic_cast<const DoorBlockerEntity*>(mEnemies[index].get())) {
+    mCtx.mGameState.mDoorBlockerAlive = false;
+  }
+  GameLevel::defeatEnemy(index);
+}
+
 void LevelHallway::processInput(float deltaTime) {
   GameLevel::processInput(deltaTime);
   // temporary debug feature, remove later
@@ -453,7 +461,8 @@ void GameLevel::renderUI() {
 
   // boss hp bar across bottom
   if (!mEnemies.empty() && mEnemies[0] &&
-      !dynamic_cast<const CrowbarEnemy*>(mEnemies[0].get())) {
+      !dynamic_cast<const CrowbarEnemy*>(mEnemies[0].get()) &&
+      !dynamic_cast<const DoorBlockerEntity*>(mEnemies[0].get())) {
     const PhysicsEntity* boss = mEnemies[0].get();
     const float bossMarginX = 120.0f;
     const float bossMarginBottom = 40.0f;

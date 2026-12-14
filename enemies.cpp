@@ -846,3 +846,47 @@ void CrowbarEnemy::render(double /*deltaTime*/, const GameContext& ctx) {
   (void)ctx;
 #endif
 }
+
+DoorBlockerEntity::DoorBlockerEntity(
+    const Texture2D* idleTexture, Vector2 position
+) :
+    PhysicsEntity(
+        position,
+        nullptr,
+        std::make_unique<RectangleHitbox>(
+            Vector2{.x = 10.0f, .y = 26.0f},
+            Vector2{.x = 7.0f, .y = 8.0f},
+            HitboxType::ENEMY
+        )
+    ),
+    mIdleSprite(idleTexture, PlayerAtlas::IDLE_FRAMES, 10.0, true) {
+  mMaxHp = 1;
+  mHp = 1;
+  mIdleSprite.mTint = NAVY_BLACK;
+}
+
+void DoorBlockerEntity::updateBehavior(
+    float /*deltaTime*/, Vector2 /*playerPos*/, GameContext& /*ctx*/
+) {
+  mVelocity.x = 0.0f;
+}
+
+void DoorBlockerEntity::tick(double deltaTime) {
+  mIdleSprite.tick(deltaTime);
+}
+
+void DoorBlockerEntity::render(double /*deltaTime*/, const GameContext& ctx) {
+  const RectangleHitbox* hitbox = getHitbox();
+  const float halfH = hitbox ? hitbox->mDim.y / 2.0f : 7.0f;
+  mIdleSprite.render(
+      {.x = mPosition.x - 16.0f, .y = mPosition.y + halfH - 32.0f},
+      {.x = 1.0f, .y = 1.0f}
+  );
+#ifdef DEBUG
+  if (mHitbox) {
+    mHitbox->render(mPosition, ctx.mPixelTexture);
+  }
+#else
+  (void)ctx;
+#endif
+}

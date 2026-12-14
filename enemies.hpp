@@ -229,3 +229,17 @@ struct CrowbarEnemy : public PhysicsEntity {
   void tick(double deltaTime) override;
   void render(double deltaTime, const GameContext& ctx) override;
 };
+
+struct DoorBlockerEntity : public PhysicsEntity {
+  AnimatedSprite mIdleSprite;
+
+  DoorBlockerEntity(
+      const Texture2D* idleTexture, Vector2 position = {.x = 0.0f, .y = 0.0f}
+  );
+
+  void updateBehavior(
+      float deltaTime, Vector2 playerPos, GameContext& ctx
+  ) override;
+  void tick(double deltaTime) override;
+  void render(double deltaTime, const GameContext& ctx) override;
+};

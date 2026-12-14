@@ -74,6 +74,7 @@ struct LevelClassroom : public GameLevel {
 struct LevelHallway : public GameLevel {
   using GameLevel::GameLevel;
 
+  void defeatEnemy(size_t index) override;
   void processInput(float deltaTime) override;
 };
 

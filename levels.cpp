@@ -121,6 +121,9 @@ void Level8thFloor::defeatEnemy(size_t index) {
 
 void GameLevel::initialise() {
   mPlayer.mPlayerAtlas = mCtx.mCatAtlas.get();
+  if (mPlayer.mPlayerAtlas) {
+    mPlayer.mPlayerAtlas->mTint = NAVY_BLACK;
+  }
   mPlayer.mPosition = mSpawnPosition;
   mPlayer.mVelocity = {.x = 0.0f, .y = 0.0f};
   mPlayer.mKnockbackVelocityX = 0.0f;
@@ -636,6 +639,9 @@ void DiagonalSlash::render(const Texture2D& pixelTexture) const {
 
 void LevelDomainExp1::initialise() {
   TimedGameLevel::initialise();
+  if (mPlayer.mPlayerAtlas) {
+    mPlayer.mPlayerAtlas->mTint = WHITE;
+  }
   mPhase = PHASE_1;
   mAuraTime = 0.0f;
   mAuraStartup = -0.15f;
@@ -865,6 +871,9 @@ void LevelDomainExp1::renderRoomExtras() const {
 
 void LevelDomainExp2::initialise() {
   GameLevel::initialise();
+  if (mPlayer.mPlayerAtlas) {
+    mPlayer.mPlayerAtlas->mTint = WHITE;
+  }
   mPlasmaTime = 0.0f;
   mSlashes.clear();
 }

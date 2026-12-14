@@ -87,7 +87,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevelExterior.get();
+  GameLevel* startingLevel = mLevelScaffolding.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();

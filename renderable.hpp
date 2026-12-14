@@ -4,6 +4,7 @@
 struct Renderable {
   const Texture2D* mTexture;
   Vector2 mOrigin;
+  Color mTint = WHITE;
 
   Renderable(
       const Texture2D* texture, Vector2 origin = {.x = 0.0f, .y = 0.0f}

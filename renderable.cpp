@@ -36,7 +36,7 @@ void StaticSprite::render(
       },
       mOrigin,
       0.0f,
-      WHITE
+      mTint
   );
 }
 
@@ -82,7 +82,7 @@ void HealthBar::render(
       },
       mOrigin,
       0.0f,
-      WHITE
+      mTint
   );
 }
 
@@ -122,7 +122,7 @@ void FloatingSprite::render(
       },
       mOrigin,
       0.0f,
-      WHITE
+      mTint
   );
 }
 
@@ -181,7 +181,7 @@ void AnimatedSprite::render(
       },
       mOrigin,
       0.0f,
-      WHITE
+      mTint
   );
 }
 

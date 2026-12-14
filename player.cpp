@@ -62,8 +62,9 @@ void PlayerAtlas::tick(double deltaTime) {
 void PlayerAtlas::render(
     Vector2 renderLocation, Vector2 scale, bool mirror
 ) const {
-  const AnimatedSprite* sprite = mSprites[mCurrentState].get();
+  AnimatedSprite* sprite = mSprites[mCurrentState].get();
   if (!sprite) return;
+  sprite->mTint = mTint;
   sprite->render(renderLocation, scale, mirror || !mFacingRight);
 }
 

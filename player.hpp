@@ -37,6 +37,7 @@ struct PlayerAtlas : public Renderable {
   std::array<std::unique_ptr<AnimatedSprite>, PlayerState::COUNT> mSprites;
   PlayerState mCurrentState = PlayerState::IDLE;
   bool mFacingRight = true;
+  Color mTint = WHITE;
 
   PlayerAtlas(
       const Texture2D* idleTexture,

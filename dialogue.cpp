@@ -5,12 +5,12 @@
 #include "variables.hpp"
 
 void Dialogue::start(
-    std::vector<std::pair<std::string_view, std::string_view>> lines,
+    std::span<const DialogueLine> lines,
     GameContext& ctx,
     std::function<void()> onComplete
 ) {
   if (lines.empty()) return;
-  mLines = std::move(lines);
+  mLines.assign(lines.begin(), lines.end());
   mOnComplete = std::move(onComplete);
   mCurrentIndex = 0;
   mJustClosed = false;

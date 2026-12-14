@@ -1,5 +1,7 @@
 #pragma once
 #include <functional>
+#include <initializer_list>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -8,18 +10,27 @@
 
 struct GameContext;
 
+using DialogueLine = std::pair<std::string_view, std::string_view>;
+
 struct Dialogue {
   // TODO: don't actually have to use string_view here
-  std::vector<std::pair<std::string_view, std::string_view>> mLines;
+  std::vector<DialogueLine> mLines;
   std::function<void()> mOnComplete;
   size_t mCurrentIndex = 0;
   bool mJustClosed = false;
 
   void start(
-      std::vector<std::pair<std::string_view, std::string_view>> lines,
+      std::span<const DialogueLine> lines,
       GameContext& ctx,
       std::function<void()> onComplete = nullptr
   );
+  void start(
+      std::initializer_list<DialogueLine> lines,
+      GameContext& ctx,
+      std::function<void()> onComplete = nullptr
+  ) {
+    start(std::span<const DialogueLine>(lines), ctx, std::move(onComplete));
+  }
   void processInput(GameContext& ctx);
   void render(
       const Texture2D& pixelTexture,

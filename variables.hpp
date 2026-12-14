@@ -40,6 +40,7 @@ constexpr int CROWBAR_ENEMY_MAX_HP = 5;
 struct GameState {
   int hp = PLAYER_MAX_HP;
   int maxHp = PLAYER_MAX_HP;
+  bool mTalkedToEngineer = false;
 };
 
 // clang-format off

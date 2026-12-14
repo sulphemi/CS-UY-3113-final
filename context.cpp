@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 
+#include "dialogues.hpp"
 #include "levels.hpp"
 #include "scene.hpp"
 #include "utils.hpp"
@@ -87,7 +88,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevelScaffolding.get();
+  GameLevel* startingLevel = mLevelExterior.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();
@@ -392,10 +393,49 @@ void GameContext::init() {
       400.0f,
       &mExteriorBgTexture,
       &mExteriorFgTexture,
-      [this](GameLevel&) {
+      [this](GameLevel& level) {
         if (mCurrentBGM != &mExteriorBGM) {
           switchBGM(&mExteriorBGM, 0.0f);
         }
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = -208.0f, .y = 180.0f},
+                std::make_unique<AnimatedSprite>(
+                    &mCrowbarIdleTexture, CrowbarAtlas::IDLE_FRAMES, 10.0, true
+                ),
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 40.0f, .y = 40.0f},
+                    Vector2{.x = -20.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() {
+                  if (!mGameState.mTalkedToEngineer) {
+                    mGameState.mTalkedToEngineer = true;
+                    mDialogue.start(Dialogues::ENGINEER_FIRST_TALK, *this);
+                  } else {
+                    mDialogue.start(Dialogues::ENGINEER_REPEAT_TALK, *this);
+                  }
+                }
+            )
+        );
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = -281.5f, .y = 176.0f},
+                nullptr,
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 21.0f, .y = 38.0f},
+                    Vector2{.x = 0.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() {
+                  if (mGameState.mTalkedToEngineer) {
+                    mTransition.start(mLevelScaffolding.get(), *this);
+                  } else {
+                    mDialogue.start(Dialogues::SCAFFOLDING_LOCKED, *this);
+                  }
+                }
+            )
+        );
       },
       CREAM_WHITE
   );

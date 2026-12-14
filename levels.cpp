@@ -4,6 +4,7 @@
 #include <print>
 
 #include "context.hpp"
+#include "dialogues.hpp"
 #include "enemies.hpp"
 #include "utils.hpp"
 #include "variables.hpp"
@@ -81,17 +82,7 @@ void Level8thFloor::defeatEnemy(size_t index) {
           ),
           [&ctx, interactablePos]() {
             ctx.mDialogue.start(
-                {
-                    // clang-format off
-                    {"swordsman", "gg"},
-                    {"you", "ggez"},
-                    {"swordsman", "oh yeah?"},
-                    {"swordsman", "say that again i dare you"},
-                    {"you", "i said ggez"},
-                    {"swordsman", "i'll make you regret that..."},
-                    {"swordsman", "Domain Expansion: Flight of the Jabberwocky"},
-                    // clang-format on
-                },
+                Dialogues::BOSS_1_DEFEAT,
                 ctx,
                 [&ctx, interactablePos]() {
                   ctx.mTransition.start(

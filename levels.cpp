@@ -65,46 +65,49 @@ void Level8thFloor::defeatEnemy(size_t index) {
   if (index >= mEnemies.size()) return;
   const Vector2 interactablePos = mEnemies[index]->mPosition;
   GameContext& ctx = mCtx;
-  mInteractables.push_back(
-      std::make_unique<Interactable>(
-          interactablePos,
-          std::make_unique<AnimatedSprite>(
-              &mCtx.mBossKneelTexture,
-              1,
-              1.0,
-              false,
-              Vector2{.x = 0.0f, .y = 32.0f}
-          ),
-          std::make_unique<RectangleHitbox>(
-              Vector2{.x = 40.0f, .y = 40.0f},
-              Vector2{.x = 0.0f, .y = 0.0f},
-              HitboxType::TRIGGER
-          ),
-          [&ctx, interactablePos]() {
-            ctx.mDialogue.start(
-                Dialogues::BOSS_1_DEFEAT, ctx, [&ctx, interactablePos]() {
-                  ctx.mTransition.start(
-                      ctx.mLevelDomainExp1.get(),
-                      ctx,
-                      TransitionOptions{
-                          .mOutShader = &ctx.mExplodeShader,
-                          .mInShader = &ctx.mFadeShader,
-                          .mOutDuration = 1.2f,
-                          .mInDuration = 0.15f,
-                          .mColor = BLACK,
-                          .mCenter = worldToScreenUV(
-                              interactablePos,
-                              ctx.mCamera,
-                              SCREEN_WIDTH,
-                              SCREEN_HEIGHT
-                          ),
-                      }
-                  );
-                }
-            );
-          }
-      )
+  auto interactable = std::make_unique<Interactable>(
+      interactablePos,
+      std::make_unique<AnimatedSprite>(
+          &mCtx.mBossKneelTexture,
+          1,
+          1.0,
+          false,
+          Vector2{.x = 0.0f, .y = 32.0f}
+      ),
+      std::make_unique<RectangleHitbox>(
+          Vector2{.x = 40.0f, .y = 40.0f},
+          Vector2{.x = 0.0f, .y = 0.0f},
+          HitboxType::TRIGGER
+      ),
+      nullptr
   );
+  Interactable* interactablePtr = interactable.get();
+  interactable->mOnInteract = [&ctx, interactablePos, interactablePtr]() {
+    interactablePtr->mEnabled = false;
+    interactablePtr->mPlayerInRange = false;
+    ctx.mDialogue.start(
+        Dialogues::BOSS_1_DEFEAT, ctx, [&ctx, interactablePos]() {
+          ctx.mTransition.start(
+              ctx.mLevelDomainExp1.get(),
+              ctx,
+              TransitionOptions{
+                  .mOutShader = &ctx.mExplodeShader,
+                  .mInShader = &ctx.mFadeShader,
+                  .mOutDuration = 1.2f,
+                  .mInDuration = 0.15f,
+                  .mColor = BLACK,
+                  .mCenter = worldToScreenUV(
+                      interactablePos,
+                      ctx.mCamera,
+                      SCREEN_WIDTH,
+                      SCREEN_HEIGHT
+                  ),
+              }
+          );
+        }
+    );
+  };
+  mInteractables.push_back(std::move(interactable));
   mEnemies.erase(mEnemies.begin() + static_cast<ptrdiff_t>(index));
 }
 

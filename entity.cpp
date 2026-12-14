@@ -165,6 +165,10 @@ Interactable::Interactable(
 void Interactable::checkInteraction(
     const Entity& player, const GameContext& ctx
 ) {
+  if (!mEnabled) {
+    mPlayerInRange = false;
+    return;
+  }
   mPlayerInRange = isCollidingWith(player);
   if (mPlayerInRange && !ctx.mDialogue.mJustClosed && IsKeyPressed(KEY_Z) &&
       mOnInteract) {

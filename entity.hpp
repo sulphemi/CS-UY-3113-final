@@ -85,6 +85,7 @@ struct Goal : public Entity {
 struct Interactable : public Entity {
   std::function<void()> mOnInteract;
   bool mPlayerInRange = false;
+  bool mEnabled = true;
 
   Interactable(
       Vector2 position,

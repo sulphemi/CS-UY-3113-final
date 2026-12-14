@@ -10,7 +10,7 @@
 #include "scene.hpp"
 #include "utils.hpp"
 
-const char* const TITLE = "cat";
+const char* const TITLE = "oops";
 
 void GameContext::playSlashSound() {
   constexpr float BASE_SLASH_SOUND_VOLUME = 0.15f;

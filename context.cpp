@@ -88,7 +88,7 @@ void GameContext::setupGameCamera(const Scene* scene) {
 }
 
 void GameContext::startGame() {
-  GameLevel* startingLevel = mLevelExterior.get();
+  GameLevel* startingLevel = mLevelClassroom.get();
 
   mGameState.hp = mGameState.maxHp;
   startingLevel->initialise();
@@ -152,8 +152,8 @@ void GameContext::reset() {
   mLevel8thFloor->initialise();
   mLevelCrowbarTest->initialise();
   mCurrentScene = mMainMenu.get();
-  if (mCurrentBGM != &mBGM) {
-    switchBGM(&mBGM, 0.0f);
+  if (mCurrentBGM != &mMenuBGM) {
+    switchBGM(&mMenuBGM, 0.0f);
   }
 
   resetMenuCamera();
@@ -166,6 +166,8 @@ void GameContext::init() {
   InitAudioDevice();
   SetTargetFPS(FPS);
 
+  mMenuBGM = LoadMusicStream("assets/sounds/sorekara-gokagetsu.mp3");
+  mMenuBGM.looping = true;
   mBGM = LoadMusicStream("assets/sounds/hakujo-rensa.mp3");
   mScaffoldingBGM = LoadMusicStream("assets/sounds/celluloid.mp3");
   mScaffoldingBGM.looping = true;
@@ -177,14 +179,15 @@ void GameContext::init() {
   mRoom2BGM.looping = false;
   mRoom3BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - loop.ogg");
   mRoom3BGM.looping = true;
-  SetMusicVolume(mBGM, BGM_VOLUME);
+  SetMusicVolume(mMenuBGM, BGM_VOLUME);
+  SetMusicVolume(mBGM, 0.0f);
   SetMusicVolume(mScaffoldingBGM, 0.0f);
   SetMusicVolume(m8thFloorBGM, 0.0f);
   SetMusicVolume(mExteriorBGM, 0.0f);
   SetMusicVolume(mRoom2BGM, 0.0f);
   SetMusicVolume(mRoom3BGM, 0.0f);
   SeekMusicStream(mRoom3BGM, ROOM3_BGM_START_TIME);
-  mCurrentBGM = &mBGM;
+  mCurrentBGM = &mMenuBGM;
   PlayMusicStream(*mCurrentBGM);
 
   mHitSound = LoadSound("assets/sounds/hit.mp3");
@@ -247,8 +250,6 @@ void GameContext::init() {
   mCrowbarRunTexture = LoadTexture("assets/sprites/crowbar/run.png");
   mCrowbarAttackTexture = LoadTexture("assets/sprites/crowbar/attack.png");
   mMenuTexture = LoadTexture("assets/sprites/main-menu.png");
-  mSelectPlayTexture = LoadTexture("assets/sprites/select-play.png");
-  mSelectExitTexture = LoadTexture("assets/sprites/select-exit.png");
   mFolderTexture = LoadTexture("assets/sprites/folder.png");
   mFileTexture = LoadTexture("assets/sprites/file.png");
   mHealthBarTexture = LoadTexture("assets/sprites/health-bar.png");
@@ -267,6 +268,8 @@ void GameContext::init() {
       LoadTexture("assets/sprites/levels/scaffolding/bg.png");
   mScaffoldingFgTexture =
       LoadTexture("assets/sprites/levels/scaffolding/fg.png");
+  mClassroomBgTexture = LoadTexture("assets/sprites/levels/classroom/bg.png");
+  mHallwayBgTexture = LoadTexture("assets/sprites/levels/hallway/bg.png");
   mExteriorBgTexture = LoadTexture("assets/sprites/levels/exterior/bg.png");
   mExteriorFgTexture = LoadTexture("assets/sprites/levels/exterior/fg.png");
   m8thFloorBgTexture = LoadTexture("assets/sprites/levels/floor8/bg.png");
@@ -396,6 +399,42 @@ void GameContext::init() {
         );
       },
       CREAM_WHITE
+  );
+
+  mLevelClassroom = std::make_unique<LevelClassroom>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = -125.0f, .y = 7.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 132.0f, .y = 11.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 2.0f, .y = 71.0f}, {.x = 701.0f, .y = 39.0f}),
+      },
+      Vector2{.x = 0.0f, .y = 30.0f},
+      400.0f,
+      &mClassroomBgTexture,
+      nullptr,
+      [this](GameLevel&) {
+        if (mCurrentBGM != &mMenuBGM) {
+          switchBGM(&mMenuBGM, 0.0f);
+        }
+      }
+  );
+
+  mLevelHallway = std::make_unique<LevelHallway>(
+      *this,
+      std::vector<Platform>{
+          Platform({.x = -362.0f, .y = -1.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 362.0f, .y = -1.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 4.0f, .y = 73.0f}, {.x = 701.0f, .y = 43.0f}),
+      },
+      Vector2{.x = -300.0f, .y = 30.0f},
+      400.0f,
+      &mHallwayBgTexture,
+      nullptr,
+      [this](GameLevel&) {
+        if (mCurrentBGM != &mMenuBGM) {
+          switchBGM(&mMenuBGM, 0.0f);
+        }
+      }
   );
 
   mLevelExterior = std::make_unique<LevelExterior>(
@@ -736,6 +775,8 @@ void GameContext::shutdown() {
   mLevelDomainExp2.reset();
   mLevel8thFloor.reset();
   mLevelExterior.reset();
+  mLevelHallway.reset();
+  mLevelClassroom.reset();
   mLevelScaffolding.reset();
   mLevelCrowbarTest.reset();
   mPlasmaShader.unload();
@@ -750,6 +791,8 @@ void GameContext::shutdown() {
   UnloadTexture(m8thFloorBgTexture);
   UnloadTexture(mExteriorFgTexture);
   UnloadTexture(mExteriorBgTexture);
+  UnloadTexture(mHallwayBgTexture);
+  UnloadTexture(mClassroomBgTexture);
   UnloadTexture(mScaffoldingFgTexture);
   UnloadTexture(mScaffoldingBgTexture);
   UnloadTexture(mRoom3BgTexture);
@@ -764,8 +807,6 @@ void GameContext::shutdown() {
   UnloadTexture(mHealthBarTexture);
   UnloadTexture(mFileTexture);
   UnloadTexture(mFolderTexture);
-  UnloadTexture(mSelectExitTexture);
-  UnloadTexture(mSelectPlayTexture);
   UnloadTexture(mMenuTexture);
   UnloadTexture(mCrowbarAttackTexture);
   UnloadTexture(mCrowbarRunTexture);
@@ -805,6 +846,7 @@ void GameContext::shutdown() {
   UnloadMusicStream(m8thFloorBGM);
   UnloadMusicStream(mScaffoldingBGM);
   UnloadMusicStream(mBGM);
+  UnloadMusicStream(mMenuBGM);
   CloseAudioDevice();
   CloseWindow();
 }

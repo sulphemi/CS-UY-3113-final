@@ -167,6 +167,26 @@ void LevelScaffolding::processInput(float deltaTime) {
   }
 }
 
+void LevelClassroom::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
+  // temporary debug feature, remove later
+  if (IsKeyPressed(KEY_END)) {
+    mCtx.mCurrentScene = mCtx.mLevelHallway.get();
+    mCtx.mCurrentScene->initialise();
+    mCtx.setupGameCamera(mCtx.mCurrentScene);
+  }
+}
+
+void LevelHallway::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
+  // temporary debug feature, remove later
+  if (IsKeyPressed(KEY_END)) {
+    mCtx.mCurrentScene = mCtx.mLevelExterior.get();
+    mCtx.mCurrentScene->initialise();
+    mCtx.setupGameCamera(mCtx.mCurrentScene);
+  }
+}
+
 void LevelExterior::processInput(float deltaTime) {
   GameLevel::processInput(deltaTime);
   // temporary debug feature, remove later

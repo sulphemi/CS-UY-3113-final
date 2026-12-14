@@ -3,14 +3,10 @@
 #include "scene.hpp"
 
 struct MainMenu : public Scene {
-  enum class Option : unsigned char { PLAY, EXIT };
-
-  Option mSelectedOption = Option::PLAY;
-
   explicit MainMenu(GameContext& ctx);
   ~MainMenu() override = default;
 
-  void initialise() override;
+  void initialise() override {}
   void processInput(float deltaTime) override;
   void update(float deltaTime) override {}
   void render() override;

@@ -5,23 +5,9 @@
 
 MainMenu::MainMenu(GameContext& ctx) : Scene(ctx) {}
 
-void MainMenu::initialise() {
-  mSelectedOption = Option::PLAY;
-}
-
 void MainMenu::processInput(float /*deltaTime*/) {
-  if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
-    mSelectedOption = Option::PLAY;
-  } else if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
-    mSelectedOption = Option::EXIT;
-  }
-
-  if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
-    if (mSelectedOption == Option::PLAY) {
-      mCtx.startGame();
-    } else if (mSelectedOption == Option::EXIT) {
-      mCtx.mAppStatus = TERMINATED;
-    }
+  if (IsKeyPressed(KEY_ENTER)) {
+    mCtx.startGame();
   }
 }
 
@@ -41,24 +27,6 @@ void MainMenu::render() {
        .y = y,
        .width = static_cast<float>(mCtx.mMenuTexture.width),
        .height = static_cast<float>(mCtx.mMenuTexture.height)},
-      {.x = 0.0f, .y = 0.0f},
-      0.0f,
-      WHITE
-  );
-
-  const Texture2D& selector = (mSelectedOption == Option::PLAY)
-                                  ? mCtx.mSelectPlayTexture
-                                  : mCtx.mSelectExitTexture;
-  DrawTexturePro(
-      selector,
-      {.x = 0.0f,
-       .y = 0.0f,
-       .width = static_cast<float>(selector.width),
-       .height = static_cast<float>(selector.height)},
-      {.x = x,
-       .y = y,
-       .width = static_cast<float>(selector.width),
-       .height = static_cast<float>(selector.height)},
       {.x = 0.0f, .y = 0.0f},
       0.0f,
       WHITE

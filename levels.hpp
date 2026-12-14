@@ -65,6 +65,18 @@ struct LevelScaffolding : public GameLevel {
   void onFall() override;
 };
 
+struct LevelClassroom : public GameLevel {
+  using GameLevel::GameLevel;
+
+  void processInput(float deltaTime) override;
+};
+
+struct LevelHallway : public GameLevel {
+  using GameLevel::GameLevel;
+
+  void processInput(float deltaTime) override;
+};
+
 struct LevelExterior : public GameLevel {
   using GameLevel::GameLevel;
 

@@ -164,6 +164,16 @@ void LevelScaffolding::processInput(float deltaTime) {
   }
 }
 
+void LevelExterior::processInput(float deltaTime) {
+  GameLevel::processInput(deltaTime);
+  // temporary debug feature, remove later
+  if (IsKeyPressed(KEY_END)) {
+    mCtx.mCurrentScene = mCtx.mLevelScaffolding.get();
+    mCtx.mCurrentScene->initialise();
+    mCtx.setupGameCamera(mCtx.mCurrentScene);
+  }
+}
+
 void GameLevel::updateTransition(float deltaTime) {
   for (std::unique_ptr<PhysicsEntity>& enemy : mEnemies) {
     enemy->updateBehavior(deltaTime, mPlayer.mPosition, mCtx);

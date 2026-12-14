@@ -169,6 +169,8 @@ void GameContext::init() {
   mBGM = LoadMusicStream("assets/sounds/hakujo-rensa.mp3");
   mScaffoldingBGM = LoadMusicStream("assets/sounds/celluloid.mp3");
   mScaffoldingBGM.looping = true;
+  m8thFloorBGM = LoadMusicStream("assets/sounds/celluloid-muffled.ogg");
+  m8thFloorBGM.looping = true;
   mExteriorBGM = LoadMusicStream("assets/sounds/street-ambience.mp3");
   mExteriorBGM.looping = true;
   mRoom2BGM = LoadMusicStream("assets/sounds/Sky Over Tokyo - pt1.ogg");
@@ -177,6 +179,7 @@ void GameContext::init() {
   mRoom3BGM.looping = true;
   SetMusicVolume(mBGM, BGM_VOLUME);
   SetMusicVolume(mScaffoldingBGM, 0.0f);
+  SetMusicVolume(m8thFloorBGM, 0.0f);
   SetMusicVolume(mExteriorBGM, 0.0f);
   SetMusicVolume(mRoom2BGM, 0.0f);
   SetMusicVolume(mRoom3BGM, 0.0f);
@@ -464,6 +467,13 @@ void GameContext::init() {
       &mRoom1BgTexture,
       nullptr,
       [this](GameLevel& level) {
+        if (mCurrentBGM != &m8thFloorBGM) {
+          float seekPos = 0.0f;
+          if (mCurrentBGM == &mScaffoldingBGM) {
+            seekPos = GetMusicTimePlayed(mScaffoldingBGM);
+          }
+          switchBGM(&m8thFloorBGM, seekPos);
+        }
         level.mEnemies.push_back(
             std::make_unique<Boss1>(
                 mBossAtlas.get(), Vector2{.x = 150.0f, .y = 60.0f}
@@ -790,6 +800,7 @@ void GameContext::shutdown() {
   UnloadMusicStream(mRoom3BGM);
   UnloadMusicStream(mRoom2BGM);
   UnloadMusicStream(mExteriorBGM);
+  UnloadMusicStream(m8thFloorBGM);
   UnloadMusicStream(mScaffoldingBGM);
   UnloadMusicStream(mBGM);
   CloseAudioDevice();

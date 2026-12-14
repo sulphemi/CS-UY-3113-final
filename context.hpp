@@ -54,6 +54,7 @@ struct GameContext {
 
   Music mBGM = {};
   Music mScaffoldingBGM = {};
+  Music m8thFloorBGM = {};
   Music mExteriorBGM = {};
   Music mRoom2BGM = {};
   Music mRoom3BGM = {};

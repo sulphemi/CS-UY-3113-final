@@ -59,6 +59,7 @@ struct BossAtlas : public Renderable {
 
 struct Boss1 : public PhysicsEntity {
   static constexpr float ATTACK_RANGE = 35.0f;
+  static constexpr float AGGRO_RANGE = 100.0f;
   static constexpr float DASH_MIN_RANGE = 150.0f;
   static constexpr float WALK_SPEED = 45.0f;
   static constexpr float RUN_SPEED = 175.0f;
@@ -81,6 +82,7 @@ struct Boss1 : public PhysicsEntity {
   };
 
   BossAtlas* mBossAtlas = nullptr;
+  bool mActive = false;
   bool mFacingRight = false;
   BossBehaviorState mBehaviorState = BEHAVIOR_IDLE;
   float mStateTimer = 0.0f;

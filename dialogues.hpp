@@ -44,6 +44,10 @@ inline constexpr DialogueLine CROWBAR_FIRST_ENCOUNTER[] = {
     {"WORKER", "Boys, get him!!"},
 };
 
+inline constexpr DialogueLine BOSS_1_INTRO[] = {
+    {"STERLING", "who goes there?"},
+};
+
 inline constexpr DialogueLine BOSS_1_DEFEAT[] = {
     {"swordsman", "gg"},
     {"you", "ggez"},

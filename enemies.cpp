@@ -87,6 +87,7 @@ Boss1::Boss1(BossAtlas* atlas, Vector2 position) :
   mMaxHp = BOSS_MAX_HP;
   mHp = mMaxHp;
   enterIdle();
+  if (mBossAtlas) mBossAtlas->setState(BOSS_IDLE, mFacingRight);
 }
 
 void Boss1::enterIdle() {
@@ -125,6 +126,22 @@ void Boss1::updateBehavior(
     float deltaTime, Vector2 playerPos, GameContext& ctx
 ) {
   const float dx = playerPos.x - mPosition.x;
+
+  if (!mActive) {
+    mVelocity.x = 0.0f;
+    mFacingRight = dx >= 0.0f;
+    if (mBossAtlas) mBossAtlas->setState(BOSS_IDLE, mFacingRight);
+    const float dist = std::hypot(dx, playerPos.y - mPosition.y);
+    if (dist <= AGGRO_RANGE) {
+      mActive = true;
+      enterIdle();
+      ctx.mDialogue.start(Dialogues::BOSS_1_INTRO, ctx, [&ctx]() {
+        ctx.switchBGM(&ctx.mBGM, 0.0f);
+      });
+    }
+    return;
+  }
+
   const bool inRange = std::fabs(dx) <= ATTACK_RANGE;
 
   switch (mBehaviorState) {

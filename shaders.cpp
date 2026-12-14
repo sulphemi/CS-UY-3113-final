@@ -178,7 +178,7 @@ void RoomTransition::start(
 ) {
   if (!targetScene) return;
   mTargetScene = targetScene;
-  mOptions = options;
+  mOptions = std::move(options);
   if (!mOptions.mOutShader) mOptions.mOutShader = &ctx.mFadeShader;
   if (!mOptions.mInShader) mOptions.mInShader = &ctx.mFadeShader;
   mPhase = TRANSITION_OUT;
@@ -190,6 +190,7 @@ void RoomTransition::start(
 void RoomTransition::reset() {
   mPhase = IDLE;
   mTargetScene = nullptr;
+  mOptions = {};
   mElapsed = 0.0f;
   mProgress = 0.0f;
 }
@@ -207,6 +208,9 @@ bool RoomTransition::update(float deltaTime, GameContext& ctx) {
       if (mTargetScene) {
         ctx.mCurrentScene = mTargetScene;
         ctx.mCurrentScene->initialise();
+        if (mOptions.mOnSceneInit) {
+          mOptions.mOnSceneInit();
+        }
         ctx.setupGameCamera(ctx.mCurrentScene);
       }
     } else {
@@ -214,8 +218,12 @@ bool RoomTransition::update(float deltaTime, GameContext& ctx) {
     }
   } else if (mPhase == TRANSITION_IN) {
     if (mOptions.mInDuration <= 0.0f || mElapsed >= mOptions.mInDuration) {
+      std::function<void()> onComplete = std::move(mOptions.mOnComplete);
       reset();
       ctx.mAppStatus = RUNNING;
+      if (onComplete) {
+        onComplete();
+      }
       return true;
     } else {
       mProgress = 1.0f - clamp(mElapsed / mOptions.mInDuration, 0.0f, 1.0f);

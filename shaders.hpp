@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <functional>
 #include <vector>
 
 #include "raylib.h"
@@ -97,6 +98,8 @@ struct TransitionOptions {
   float mInDuration = 0.15f;
   Color mColor = BLACK;
   Vector2 mCenter = {.x = 0.5f, .y = 0.5f};
+  std::function<void()> mOnSceneInit = nullptr;
+  std::function<void()> mOnComplete = nullptr;
 };
 
 struct RoomTransition {

@@ -82,9 +82,7 @@ void Level8thFloor::defeatEnemy(size_t index) {
           ),
           [&ctx, interactablePos]() {
             ctx.mDialogue.start(
-                Dialogues::BOSS_1_DEFEAT,
-                ctx,
-                [&ctx, interactablePos]() {
+                Dialogues::BOSS_1_DEFEAT, ctx, [&ctx, interactablePos]() {
                   ctx.mTransition.start(
                       ctx.mLevelDomainExp1.get(),
                       ctx,
@@ -168,10 +166,34 @@ void GameLevel::updateTransition(float deltaTime) {
   }
 }
 
+void GameLevel::onFall() {
+  mCtx.triggerFall();
+}
+
+void LevelScaffolding::onFall() {
+  if (mCtx.mAppStatus == TRANSITION) return;
+  GameContext& ctx = mCtx;
+  ctx.mTransition.start(
+      ctx.mLevelExterior.get(),
+      ctx,
+      TransitionOptions{
+          .mOnSceneInit =
+              [&ctx]() {
+                ctx.mLevelExterior->mPlayer.mPosition =
+                    Vector2{.x = -160.0f, .y = 191.0f};
+              },
+          .mOnComplete =
+              [&ctx]() {
+                ctx.mDialogue.start(Dialogues::SCAFFOLDING_FALL, ctx);
+              },
+      }
+  );
+}
+
 void GameLevel::update(float deltaTime) {
   mPlayer.update(deltaTime, mPlatforms, mCtx);
   if (mPlayer.mPosition.y > mFallBoundary) {
-    mCtx.triggerFall();
+    onFall();
     return;
   }
   mPlayer.updateAnimationState();

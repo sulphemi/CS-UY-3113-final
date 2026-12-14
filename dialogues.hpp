@@ -28,6 +28,12 @@ inline constexpr DialogueLine SCAFFOLDING_LOCKED[] = {
     {"ENGINEER", "Oi! What do you think you're doing?"},
 };
 
+inline constexpr DialogueLine SCAFFOLDING_FALL[] = {
+    {"ENGINEER", "Whoa! Quite a bad fall you just had"},
+    {"ENGINEER", "You should be more careful"},
+    {"ENGINEER", "We're already on our last straw with OSHA"},
+};
+
 inline constexpr DialogueLine BOSS_1_DEFEAT[] = {
     {"swordsman", "gg"},
     {"you", "ggez"},

@@ -35,6 +35,7 @@ struct GameLevel : Scene {
   );
 
   virtual void defeatEnemy(size_t index);
+  virtual void onFall();
   void initialise() override;
   void processInput(float deltaTime) override;
   void updateTransition(float deltaTime) override;
@@ -60,6 +61,7 @@ struct LevelScaffolding : public GameLevel {
   using GameLevel::GameLevel;
 
   float getCameraZoom() const override { return SCREEN_SCALE; }
+  void onFall() override;
 };
 
 struct LevelExterior : public GameLevel {

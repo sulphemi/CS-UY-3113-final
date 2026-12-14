@@ -269,6 +269,7 @@ void GameContext::init() {
       LoadTexture("assets/sprites/levels/scaffolding/fg.png");
   mExteriorBgTexture = LoadTexture("assets/sprites/levels/exterior/bg.png");
   mExteriorFgTexture = LoadTexture("assets/sprites/levels/exterior/fg.png");
+  m8thFloorBgTexture = LoadTexture("assets/sprites/levels/floor8/bg.png");
   mExteriorFfgTexture = LoadTexture("assets/sprites/levels/exterior/ffg.png");
 
   mFadeShader.load("assets/shaders/fade.glsl");
@@ -458,13 +459,13 @@ void GameContext::init() {
   mLevel8thFloor = std::make_unique<Level8thFloor>(
       *this,
       std::vector<Platform>{
-          Platform({.x = 0.0f, .y = 100.0f}, {.x = 800.0f, .y = 32.0f}),
-          Platform({.x = -416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
-          Platform({.x = 416.0f, .y = 0.0f}, {.x = 32.0f, .y = 400.0f}),
+          Platform({.x = 335.0f, .y = -50.0f}, {.x = 33.0f, .y = 280.0f}),
+          Platform({.x = -335.0f, .y = -50.0f}, {.x = 33.5f, .y = 280.0f}),
+          Platform({.x = 7.0f, .y = 80.25f}, {.x = 874.0f, .y = 30.5f}),
       },
-      Vector2{.x = 0.0f, .y = 0.0f},
+      Vector2{.x = -196.0f, .y = 60.0f},
       400.0f,
-      &mRoom1BgTexture,
+      &m8thFloorBgTexture,
       nullptr,
       [this](GameLevel& level) {
         if (mCurrentBGM != &m8thFloorBGM) {
@@ -746,6 +747,7 @@ void GameContext::shutdown() {
   UnloadTexture(mInteractTexture);
   UnloadTexture(mWarningTexture);
   UnloadTexture(mExteriorFfgTexture);
+  UnloadTexture(m8thFloorBgTexture);
   UnloadTexture(mExteriorFgTexture);
   UnloadTexture(mExteriorBgTexture);
   UnloadTexture(mScaffoldingFgTexture);

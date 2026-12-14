@@ -48,7 +48,7 @@ void Dialogue::render(
   const float margin = 40.0f;
   const float boxH = 180.0f;
   const float boxW = static_cast<float>(screenWidth) - margin * 2.0f;
-  const float boxY = static_cast<float>(screenHeight) - boxH - margin;
+  const float boxY = margin;
   const float boxRight = static_cast<float>(screenWidth) - margin;
   constexpr float BORDER = 4.0f;
   constexpr float TEXT_OFFSET = 8.0f;

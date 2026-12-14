@@ -41,6 +41,7 @@ struct GameState {
   int hp = PLAYER_MAX_HP;
   int maxHp = PLAYER_MAX_HP;
   bool mTalkedToEngineer = false;
+  bool mEncounteredCrowbar = false;
 };
 
 // clang-format off

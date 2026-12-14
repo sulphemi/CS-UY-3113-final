@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "context.hpp"
+#include "dialogues.hpp"
 #include "levels.hpp"
 #include "utils.hpp"
 
@@ -728,6 +729,14 @@ void CrowbarEnemy::updateBehavior(
   const float dx = playerPos.x - mPosition.x;
   const float dy = playerPos.y - mPosition.y;
   const float dist = std::hypot(dx, dy);
+
+  if (!ctx.mGameState.mEncounteredCrowbar && dist <= FOLLOW_RANGE) {
+    ctx.mGameState.mEncounteredCrowbar = true;
+    mFacingRight = dx >= 0.0f;
+    mCrowbarAtlas.setState(CROWBAR_IDLE, mFacingRight);
+    ctx.mDialogue.start(Dialogues::CROWBAR_FIRST_ENCOUNTER, ctx);
+    return;
+  }
 
   switch (mBehaviorState) {
     case BEHAVIOR_IDLE: {

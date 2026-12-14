@@ -31,7 +31,17 @@ inline constexpr DialogueLine SCAFFOLDING_LOCKED[] = {
 inline constexpr DialogueLine SCAFFOLDING_FALL[] = {
     {"ENGINEER", "Whoa! Quite a bad fall you just had"},
     {"ENGINEER", "You should be more careful"},
-    {"ENGINEER", "We're already on our last straw with OSHA"},
+    {"ENGINEER", "We're already on our last straw with OSHA... It's a long story"},
+};
+
+inline constexpr DialogueLine CROWBAR_FIRST_ENCOUNTER[] = {
+    {"WORKER", "Hey! You're not supposed to be up here!"},
+    {"WORKER", "Who even are you?"},
+    {"WORKER", "A professor?? Pssh, like I'll believe that!"},
+    {"WORKER", "Wait a minute..."},
+    {"WORKER", "You must be the OSHA inspector!"},
+    {"WORKER", "Heh, you guys clearly didn't learn your lesson from last time"},
+    {"WORKER", "Boys, get him!!"},
 };
 
 inline constexpr DialogueLine BOSS_1_DEFEAT[] = {

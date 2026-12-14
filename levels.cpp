@@ -167,6 +167,12 @@ void LevelScaffolding::processInput(float deltaTime) {
   }
 }
 
+void LevelClassroom::initialise() {
+  mRollTutTimer = -1.0f;
+  mEndTutTimer = -1.0f;
+  GameLevel::initialise();
+}
+
 void LevelClassroom::processInput(float deltaTime) {
   GameLevel::processInput(deltaTime);
   // temporary debug feature, remove later
@@ -174,6 +180,26 @@ void LevelClassroom::processInput(float deltaTime) {
     mCtx.mCurrentScene = mCtx.mLevelHallway.get();
     mCtx.mCurrentScene->initialise();
     mCtx.setupGameCamera(mCtx.mCurrentScene);
+  }
+}
+
+void LevelClassroom::update(float deltaTime) {
+  GameLevel::update(deltaTime);
+  if (mCtx.mCurrentScene != this || mCtx.mAppStatus != RUNNING) return;
+  if (mRollTutTimer >= 0.0f) {
+    mRollTutTimer -= deltaTime;
+    if (mRollTutTimer <= 0.0f) {
+      mRollTutTimer = -1.0f;
+      mCtx.mDialogue.start(Dialogues::CLASSROOM_TUT_ROLL, mCtx, [this]() {
+        mEndTutTimer = 2.0f;
+      });
+    }
+  } else if (mEndTutTimer >= 0.0f) {
+    mEndTutTimer -= deltaTime;
+    if (mEndTutTimer <= 0.0f) {
+      mEndTutTimer = -1.0f;
+      mCtx.mDialogue.start(Dialogues::CLASSROOM_TUT_END, mCtx);
+    }
   }
 }
 

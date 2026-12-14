@@ -417,6 +417,13 @@ void GameContext::init() {
         if (mCurrentBGM != &mMenuBGM) {
           switchBGM(&mMenuBGM, 0.0f);
         }
+        if (!mGameState.mSeenClassroomIntro) {
+          mGameState.mSeenClassroomIntro = true;
+          auto* classroom = static_cast<LevelClassroom*>(&level);
+          mDialogue.start(Dialogues::CLASSROOM_INTRO, *this, [classroom]() {
+            classroom->mRollTutTimer = 2.0f;
+          });
+        }
         level.mInteractables.push_back(
             std::make_unique<Interactable>(
                 Vector2{.x = 85.5f, .y = 28.5f},

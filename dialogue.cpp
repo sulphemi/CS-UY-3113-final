@@ -1,5 +1,7 @@
 #include "dialogue.hpp"
 
+#include <raylib.h>
+
 #include "context.hpp"
 #include "utils.hpp"
 #include "variables.hpp"
@@ -18,7 +20,7 @@ void Dialogue::start(
 }
 
 void Dialogue::processInput(GameContext& ctx) {
-  if (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_X)) {
+  if (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_X) || IsKeyPressed(KEY_ENTER)) {
     mCurrentIndex++;
     if (mCurrentIndex >= mLines.size()) {
       mLines.clear();

@@ -68,7 +68,12 @@ struct LevelScaffolding : public GameLevel {
 struct LevelClassroom : public GameLevel {
   using GameLevel::GameLevel;
 
+  float mRollTutTimer = -1.0f;
+  float mEndTutTimer = -1.0f;
+
+  void initialise() override;
   void processInput(float deltaTime) override;
+  void update(float deltaTime) override;
 };
 
 struct LevelHallway : public GameLevel {

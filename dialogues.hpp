@@ -5,6 +5,24 @@ namespace Dialogues {
 
 // clang-format off
 
+inline constexpr DialogueLine CLASSROOM_INTRO[] = {
+    {"YOU", "Hi my name is Sebastian Romero Cruz and I'm a CS professor at Tandon"},
+    {"YOU", "I can't believe Sterling is letting me teach OOP next semester!"},
+    {"YOU", "I'm so happy I could jump!"},
+    {"",    "(Press [Z] to jump)"},
+};
+
+inline constexpr DialogueLine CLASSROOM_TUT_ROLL[] = {
+    {"YOU", "I'm so happy I could do some somersaults!"},
+    {"",    "(Press [C] to roll)"},
+};
+
+inline constexpr DialogueLine CLASSROOM_TUT_END[] = {
+    {"YOU", "Oh no, look at the time! I'm late for a meeting with Sterling!"},
+    {"YOU", "I promised him I'd be at his office on the 8th floor of 370 Jay Street!"},
+    {"YOU", "I'd better get going!"},
+};
+
 inline constexpr DialogueLine HALLWAY_DOOR_BLOCKED[] = {
     {"YOU", "(That student is blocking the door to the stairs...)"},
     {"",    "(Press [X] to ask them nicely to move)"},

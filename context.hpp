@@ -40,6 +40,7 @@ struct GameContext {
   Sound mSwordSwingSound = {};
   Sound mCrowbarSwingSound = {};
   Sound mSwordClashSound = {};
+  Sound mDoorSound = {};
   std::array<Sound, SLASH_SOUND_COUNT> mSlashSounds = {};
   size_t mSlashSoundIndex = 0;
 

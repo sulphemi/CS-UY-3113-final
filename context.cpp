@@ -196,6 +196,7 @@ void GameContext::init() {
   mSwordSwingSound = LoadSound("assets/sounds/sword-swing.mp3");
   mCrowbarSwingSound = LoadSound("assets/sounds/crowbar-swing.mp3");
   mSwordClashSound = LoadSound("assets/sounds/sword-clash.mp3");
+  mDoorSound = LoadSound("assets/sounds/door.ogg");
 
   for (Sound& slashSound : mSlashSounds) {
     slashSound = LoadSound("assets/sounds/slash.ogg");
@@ -412,10 +413,25 @@ void GameContext::init() {
       400.0f,
       &mClassroomBgTexture,
       nullptr,
-      [this](GameLevel&) {
+      [this](GameLevel& level) {
         if (mCurrentBGM != &mMenuBGM) {
           switchBGM(&mMenuBGM, 0.0f);
         }
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = 85.5f, .y = 28.5f},
+                nullptr,
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 21.0f, .y = 45.0f},
+                    Vector2{.x = 0.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() {
+                  PlaySound(mDoorSound);
+                  mTransition.start(mLevelHallway.get(), *this);
+                }
+            )
+        );
       }
   );
 
@@ -426,14 +442,39 @@ void GameContext::init() {
           Platform({.x = 362.0f, .y = -1.0f}, {.x = 32.0f, .y = 400.0f}),
           Platform({.x = 4.0f, .y = 73.0f}, {.x = 701.0f, .y = 43.0f}),
       },
-      Vector2{.x = -300.0f, .y = 30.0f},
+      Vector2{.x = 318.0f, .y = 48.0f},
       400.0f,
       &mHallwayBgTexture,
       nullptr,
-      [this](GameLevel&) {
+      [this](GameLevel& level) {
         if (mCurrentBGM != &mMenuBGM) {
           switchBGM(&mMenuBGM, 0.0f);
         }
+        level.mInteractables.push_back(
+            std::make_unique<Interactable>(
+                Vector2{.x = 318.0f, .y = 28.0f},
+                nullptr,
+                std::make_unique<RectangleHitbox>(
+                    Vector2{.x = 21.0f, .y = 45.0f},
+                    Vector2{.x = 0.0f, .y = 0.0f},
+                    HitboxType::TRIGGER
+                ),
+                [this]() {
+                  PlaySound(mDoorSound);
+                  mTransition.start(
+                      mLevelClassroom.get(),
+                      *this,
+                      TransitionOptions{
+                          .mOnSceneInit =
+                              [this]() {
+                                mLevelClassroom->mPlayer.mPosition =
+                                    Vector2{.x = 85.5f, .y = 48.0f};
+                              },
+                      }
+                  );
+                }
+            )
+        );
       }
   );
 
@@ -834,6 +875,7 @@ void GameContext::shutdown() {
   for (Sound& slashSound : mSlashSounds) {
     UnloadSound(slashSound);
   }
+  UnloadSound(mDoorSound);
   UnloadSound(mSwordClashSound);
   UnloadSound(mCrowbarSwingSound);
   UnloadSound(mSwordSwingSound);

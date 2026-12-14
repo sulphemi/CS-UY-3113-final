@@ -45,17 +45,22 @@ inline constexpr DialogueLine CROWBAR_FIRST_ENCOUNTER[] = {
 };
 
 inline constexpr DialogueLine BOSS_1_INTRO[] = {
-    {"STERLING", "who goes there?"},
+    {"STERLING", "Good evening. It's nice to see you."},
+    {"STERLING", "You seem excited to teach 2124 next semester."},
+    {"STERLING", "But I can't let you do that."},
+    {"STERLING", "I'm afraid it's time for you to go."},
+    {"STERLING", "Sorry. It's not personal."},
 };
 
 inline constexpr DialogueLine BOSS_1_DEFEAT[] = {
-    {"swordsman", "gg"},
-    {"you", "ggez"},
-    {"swordsman", "oh yeah?"},
-    {"swordsman", "say that again i dare you"},
-    {"you", "i said ggez"},
-    {"swordsman", "i'll make you regret that..."},
-    {"swordsman", "Domain Expansion: Flight of the Jabberwocky"},
+    {"YOU",      "It's over."},
+    {"YOU",      "I don't want to fight you."},
+    {"YOU",      "Drop your weapon."},
+    {"STERLING", "Hah! You can't get rid of me that easily."},
+    {"STERLING", "I've had tenure for the past twenty years."},
+    {"STERLING", "But as for you..."},
+    {"STERLING", "Know the difference in power."},
+    {"STERLING", "Domain Expansion: Nobles & Warriors"},
 };
 
 // clang-format on
